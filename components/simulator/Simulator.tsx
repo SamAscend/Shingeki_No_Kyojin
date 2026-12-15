@@ -9,6 +9,7 @@ import World from "./World";
 import Character from "./Character";
 import FollowCamera from "./FollowCamera";
 import Atmosphere from "./Atmosphere";
+import TransformationBlastEffect from "./TransformationBlastEffect";
 import type {
   CameraMode,
   CharacterMetrics,
@@ -29,6 +30,10 @@ import {
   defaultCameraSettings,
   type CameraSettings,
 } from "../../systems/CameraSettings";
+import {
+  transformationBlastRadius,
+  type TransformationBlast,
+} from "../../systems/WorldDamage";
 
 const keyboardMap = [
   { name: "forward", keys: ["ArrowUp"] },
@@ -56,8 +61,10 @@ function Scene({
   paused,
   cameraSettings,
   onAbilityEffect,
+  onTransformationBlast,
   onModelError,
   shakeId,
+  blast,
 }: {
   onMetrics: (metrics: FlightMetrics) => void;
   onCameraModeChange: (mode: CameraMode) => void;
@@ -65,14 +72,16 @@ function Scene({
   paused: boolean;
   cameraSettings: CameraSettings;
   onAbilityEffect: (effect: AbilityEffect) => void;
+  onTransformationBlast: (position: THREE.Vector3) => void;
   onModelError: (message: string) => void;
   shakeId: number;
+  blast: TransformationBlast | null;
 }) {
   const characterRef = useRef<THREE.Group>(null);
 
   return (
     <>
-      <World />
+      <World blast={blast} />
       <Atmosphere />
       <Character
         characterRef={characterRef}
@@ -80,6 +89,7 @@ function Scene({
         profile={profile}
         paused={paused}
         onAbilityEffect={onAbilityEffect}
+        onTransformationBlast={onTransformationBlast}
         onModelError={onModelError}
       />
       <FollowCamera
@@ -89,6 +99,7 @@ function Scene({
         paused={paused}
         shakeId={shakeId}
       />
+      <TransformationBlastEffect blast={blast} />
     </>
   );
 }
@@ -103,7 +114,9 @@ export default function Simulator() {
     useState<CameraSettings>(defaultCameraSettings);
   const [effectTrigger, setEffectTrigger] =
     useState<TransformationTrigger | null>(null);
+  const [blast, setBlast] = useState<TransformationBlast | null>(null);
   const effectId = useRef(0);
+  const blastId = useRef(0);
   const [metrics, setMetrics] = useState<CharacterMetrics>({
     speed: 0,
     altitude: 0,
@@ -138,6 +151,17 @@ export default function Simulator() {
     effectId.current += 1;
     setEffectTrigger({ id: effectId.current, effect });
   }, []);
+  const triggerTransformationBlast = useCallback(
+    (position: THREE.Vector3) => {
+      blastId.current += 1;
+      setBlast({
+        id: blastId.current,
+        position: position.clone(),
+        radius: transformationBlastRadius,
+      });
+    },
+    [],
+  );
   const reportModelError = useCallback((message: string) => {
     setModelError(message);
   }, []);
@@ -160,8 +184,10 @@ export default function Simulator() {
             paused={paused}
             cameraSettings={cameraSettings}
             onAbilityEffect={triggerAbilityEffect}
+            onTransformationBlast={triggerTransformationBlast}
             onModelError={reportModelError}
             shakeId={effectTrigger?.id ?? 0}
+            blast={blast}
           />
         </Canvas>
       </div>

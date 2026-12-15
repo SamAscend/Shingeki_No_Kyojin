@@ -2,9 +2,10 @@ import * as THREE from "three";
 
 import { buildingBounds } from "../components/simulator/Buildings";
 import { getCarriagePositions } from "./TrafficRoutes";
+import { destroyedBuildingIds } from "./WorldDamage";
 
 const playerRadius = 0.34;
-const playerHeight = 1.95;
+const playerHeight = 2.2;
 const wallRings = [
   { radius: 110, height: 22 },
   { radius: 170, height: 29 },
@@ -74,6 +75,7 @@ export function resolveWorldCollisions(
   const carriages = getCarriagePositions(time);
   for (let pass = 0; pass < 2; pass++) {
     for (const building of buildingBounds) {
+      if (destroyedBuildingIds.has(building.id)) continue;
       if (position.y + scaledPlayerHeight <= building.minY) {
         continue;
       }
@@ -192,7 +194,8 @@ export function getCameraSafeDistance(
   const ray = new THREE.Ray(origin, direction);
   let safeDistance = maxDistance;
 
-  for (const box of buildingBoxes) {
+  for (const [id, box] of buildingBoxes.entries()) {
+    if (destroyedBuildingIds.has(id)) continue;
     const hit = ray.intersectBox(box, hitPoint);
     if (hit) {
       const distance = origin.distanceTo(hit);
@@ -217,7 +220,12 @@ export function hasClearGrapplePath(
   const ray = new THREE.Ray(origin, direction);
 
   for (const building of buildingBounds) {
-    if (building.id === targetBuildingId) continue;
+    if (
+      building.id === targetBuildingId ||
+      destroyedBuildingIds.has(building.id)
+    ) {
+      continue;
+    }
     const hit = ray.intersectBox(buildingBoxes[building.id], grappleHitPoint);
     if (hit && origin.distanceTo(hit) < distance - 0.5) return false;
   }

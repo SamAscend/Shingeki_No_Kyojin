@@ -1,7 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+
+import type { TransformationBlast } from "../../systems/WorldDamage";
+import { markBuildingsDestroyed } from "../../systems/WorldDamage";
 
 type BuildingData = {
   position: [number, number, number];
@@ -104,13 +107,62 @@ function Building({ data }: { data: BuildingData }) {
   );
 }
 
-export default function Buildings() {
+function Rubble({ data, id }: { data: BuildingData; id: number }) {
+  const debris = Array.from({ length: 7 }, (_, index) => {
+    const seed = Math.abs(Math.sin(id * 19.17 + index * 47.31));
+    const width = 0.8 + seed * 1.8;
+    const height = 0.3 + Math.abs(Math.sin(seed * 31.7)) * 0.9;
+    const depth = 0.7 + Math.abs(Math.cos(seed * 17.2)) * 1.5;
+
+    return {
+      width,
+      height,
+      depth,
+      position: [
+        (seed - 0.5) * data.width * 0.8,
+        height / 2,
+        (Math.cos(seed * 12.4) - 0.5) * data.depth * 0.8,
+      ] as [number, number, number],
+      rotation: [seed * 0.7, seed * Math.PI, (seed - 0.5) * 0.8] as [
+        number,
+        number,
+        number,
+      ],
+      color: index % 2 === 0 ? data.color : data.roofColor,
+    };
+  });
+
+  return (
+    <group position={[data.position[0], 0, data.position[2]]}>
+      {debris.map((piece, index) => (
+        <mesh
+          key={`${id}-${index}`}
+          position={piece.position}
+          rotation={piece.rotation}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[piece.width, piece.height, piece.depth]} />
+          <meshStandardMaterial color={piece.color} roughness={0.96} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export default function Buildings({
+  blast,
+}: {
+  blast: TransformationBlast | null;
+}) {
   const windows = useRef<THREE.InstancedMesh>(null);
+  const processedBlastId = useRef(0);
+  const [destroyedIds, setDestroyedIds] = useState<Set<number>>(() => new Set());
   const matrices = useMemo(() => {
-    const entries: THREE.Matrix4[] = [];
+    const entries: { buildingId: number; matrix: THREE.Matrix4 }[] = [];
     const object = new THREE.Object3D();
 
-    for (const building of buildings) {
+    for (const [buildingId, building] of buildings.entries()) {
       const rows = Math.max(1, Math.floor(building.height / 2.5));
       const columns = Math.max(2, Math.floor(building.width / 2));
       for (let row = 0; row < rows; row++) {
@@ -135,7 +187,7 @@ export default function Buildings() {
           );
           object.rotation.set(0, 0, 0);
           object.updateMatrix();
-          entries.push(object.matrix.clone());
+          entries.push({ buildingId, matrix: object.matrix.clone() });
 
           object.position.set(
             building.position[0] + x,
@@ -144,7 +196,7 @@ export default function Buildings() {
           );
           object.rotation.set(0, Math.PI, 0);
           object.updateMatrix();
-          entries.push(object.matrix.clone());
+          entries.push({ buildingId, matrix: object.matrix.clone() });
 
           object.position.set(
             building.position[0] + building.width / 2 + 0.012,
@@ -153,7 +205,7 @@ export default function Buildings() {
           );
           object.rotation.set(0, Math.PI / 2, 0);
           object.updateMatrix();
-          entries.push(object.matrix.clone());
+          entries.push({ buildingId, matrix: object.matrix.clone() });
 
           object.position.set(
             building.position[0] - building.width / 2 - 0.012,
@@ -162,7 +214,7 @@ export default function Buildings() {
           );
           object.rotation.set(0, -Math.PI / 2, 0);
           object.updateMatrix();
-          entries.push(object.matrix.clone());
+          entries.push({ buildingId, matrix: object.matrix.clone() });
         }
       }
     }
@@ -170,18 +222,52 @@ export default function Buildings() {
     return entries;
   }, []);
 
+  useEffect(() => {
+    if (!blast || blast.id === processedBlastId.current) return;
+    processedBlastId.current = blast.id;
+
+    const affectedIds = buildings.flatMap((building, id) => {
+      const distance = Math.hypot(
+        building.position[0] - blast.position.x,
+        building.position[2] - blast.position.z,
+      );
+      return distance <= blast.radius && !destroyedIds.has(id) ? [id] : [];
+    });
+    if (affectedIds.length === 0) return;
+
+    markBuildingsDestroyed(affectedIds);
+    setDestroyedIds((current) => new Set([...current, ...affectedIds]));
+  }, [blast, destroyedIds]);
+
   useLayoutEffect(() => {
     if (!windows.current) return;
-    matrices.forEach((matrix, index) => windows.current?.setMatrixAt(index, matrix));
+    const hidden = new THREE.Object3D();
+    matrices.forEach(({ buildingId, matrix }, index) => {
+      if (destroyedIds.has(buildingId)) {
+        hidden.position.set(0, -1000, 0);
+        hidden.scale.setScalar(0);
+        hidden.updateMatrix();
+        windows.current?.setMatrixAt(index, hidden.matrix);
+      } else {
+        windows.current?.setMatrixAt(index, matrix);
+      }
+    });
     windows.current.instanceMatrix.needsUpdate = true;
-  }, [matrices]);
+  }, [destroyedIds, matrices]);
 
   return (
     <group>
-      {buildings.map((building, index) => (
-        <Building key={index} data={building} />
+      {buildings.map((building, id) => (
+        destroyedIds.has(id) ? (
+          <Rubble key={id} id={id} data={building} />
+        ) : (
+          <Building key={id} data={building} />
+        )
       ))}
-      <instancedMesh ref={windows} args={[undefined, undefined, matrices.length]}>
+      <instancedMesh
+        ref={windows}
+        args={[undefined, undefined, matrices.length]}
+      >
         <planeGeometry args={[0.38, 0.62]} />
         <meshStandardMaterial
           color="#d7bd83"

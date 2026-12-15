@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { buildingBounds } from "../components/simulator/Buildings";
 import { hasClearGrapplePath } from "./CollisionSystem";
+import { destroyedBuildingIds } from "./WorldDamage";
 
 export type GrappleSide = "left" | "right";
 
@@ -118,7 +119,11 @@ export function findGrappleTarget(
   raycaster.near = 0;
   raycaster.far = 80;
 
-  const hits = raycaster.intersectObjects(grappleTargets, false);
+  const availableTargets = grappleTargets.filter((target) => {
+    const id = targetIds.get(target);
+    return id === undefined || !destroyedBuildingIds.has(id);
+  });
+  const hits = raycaster.intersectObjects(availableTargets, false);
   const hit = hits[0];
   if (!hit) return null;
 

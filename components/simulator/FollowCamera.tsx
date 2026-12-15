@@ -121,8 +121,10 @@ export default function FollowCamera({
         .copy(desiredPosition.current)
         .addScaledVector(viewDirection, 12);
     } else {
+      const cameraScale = Math.sqrt(bodyScale);
       const distance =
-        8 * bodyScale + Math.min(playerSpeed * 0.1, 3 * bodyScale);
+        8 * cameraScale +
+        Math.min(playerSpeed * 0.1, 3 * cameraScale);
       lookTarget.current.set(
         position.x,
         position.y + 1.4 * bodyScale,

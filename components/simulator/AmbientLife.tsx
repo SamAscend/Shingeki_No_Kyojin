@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 import { carriageRoutes } from "../../systems/TrafficRoutes";
+import type { TransformationBlast } from "../../systems/WorldDamage";
 
 function Horse({ phase }: { phase: number }) {
   const legs = useRef<THREE.Group>(null);
@@ -151,16 +152,23 @@ function Pedestrian({
   startZ,
   side,
   phase,
+  blast,
 }: {
   startZ: number;
   side: number;
   phase: number;
+  blast: TransformationBlast | null;
 }) {
   const person = useRef<THREE.Group>(null);
   const legs = useRef<THREE.Group>(null);
   const arms = useRef<THREE.Group>(null);
+  const processedBlastId = useRef(0);
+  const knockback = useRef(new THREE.Vector3());
+  const displacement = useRef(new THREE.Vector3());
+  const toppledUntil = useRef(0);
+  const toppleDirection = useRef(1);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!person.current) return;
     const time = state.clock.elapsedTime + phase;
     const pathStart = -105;
@@ -168,7 +176,47 @@ function Pedestrian({
     const progress =
       (((startZ - pathStart + 0.75 * time) % pathLength) + pathLength) %
       pathLength;
-    person.current.position.z = pathStart + progress;
+    const pathZ = pathStart + progress;
+    const baseX = side * 4.9;
+
+    if (blast && blast.id !== processedBlastId.current) {
+      processedBlastId.current = blast.id;
+      const offsetX = baseX - blast.position.x;
+      const offsetZ = pathZ - blast.position.z;
+      const distance = Math.hypot(offsetX, offsetZ);
+      if (distance <= blast.radius) {
+        const strength = 1 - distance / blast.radius;
+        const directionX = distance > 0.001 ? offsetX / distance : 1;
+        const directionZ = distance > 0.001 ? offsetZ / distance : 0;
+        knockback.current.set(
+          directionX * 24 * strength,
+          0,
+          directionZ * 24 * strength,
+        );
+        toppledUntil.current = time + 1.5;
+        toppleDirection.current = directionX >= 0 ? 1 : -1;
+      }
+    }
+
+    const dt = Math.min(delta, 0.05);
+    if (time < toppledUntil.current) {
+      displacement.current.addScaledVector(knockback.current, dt);
+      knockback.current.multiplyScalar(Math.exp(-3.2 * dt));
+      person.current.rotation.z = toppleDirection.current * 1.2;
+    } else {
+      displacement.current.multiplyScalar(Math.exp(-1.5 * dt));
+      person.current.rotation.z = THREE.MathUtils.damp(
+        person.current.rotation.z,
+        0,
+        4,
+        dt,
+      );
+    }
+    person.current.position.set(
+      baseX + displacement.current.x,
+      0,
+      pathZ + displacement.current.z,
+    );
     person.current.position.y = Math.abs(Math.sin(time * 4)) * 0.025;
     if (legs.current) legs.current.rotation.x = Math.sin(time * 4) * 0.36;
     if (arms.current) arms.current.rotation.x = -Math.sin(time * 4) * 0.24;
@@ -219,7 +267,11 @@ function Pedestrian({
   );
 }
 
-export default function AmbientLife() {
+export default function AmbientLife({
+  blast,
+}: {
+  blast: TransformationBlast | null;
+}) {
   return (
     <group>
       {carriageRoutes.map((route, index) => (
@@ -232,10 +284,22 @@ export default function AmbientLife() {
         />
       ))}
       {[-80, -45, 0, 45, 82].map((z, index) => (
-        <Pedestrian key={`west-${index}`} startZ={z} side={-1} phase={index} />
+        <Pedestrian
+          key={`west-${index}`}
+          startZ={z}
+          side={-1}
+          phase={index}
+          blast={blast}
+        />
       ))}
       {[-65, -20, 24, 68].map((z, index) => (
-        <Pedestrian key={`east-${index}`} startZ={z} side={1} phase={index + 2} />
+        <Pedestrian
+          key={`east-${index}`}
+          startZ={z}
+          side={1}
+          phase={index + 2}
+          blast={blast}
+        />
       ))}
     </group>
   );

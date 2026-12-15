@@ -79,6 +79,7 @@ type Props = {
   profile: CharacterProfile;
   paused: boolean;
   onAbilityEffect: (effect: AbilityEffect) => void;
+  onTransformationBlast: (position: THREE.Vector3) => void;
   onModelError: (message: string) => void;
 };
 
@@ -227,6 +228,7 @@ export default function Character({
   profile,
   paused,
   onAbilityEffect,
+  onTransformationBlast,
   onModelError,
 }: Props) {
   const velocity = useRef(new THREE.Vector3());
@@ -299,6 +301,9 @@ export default function Character({
             setVisibleTethers([]);
             setVisibleShots([]);
             onAbilityEffect(profile.effect);
+            onTransformationBlast(
+              character.getWorldPosition(new THREE.Vector3()),
+            );
           }
         } else if (simulationTime.current >= abilityReadyAt.current) {
           abilityActiveUntil.current =
