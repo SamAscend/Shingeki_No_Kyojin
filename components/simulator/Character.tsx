@@ -1,6 +1,12 @@
 "use client";
 
-import { Suspense, useRef, useState, type RefObject } from "react";
+import {
+  Suspense,
+  useCallback,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -11,6 +17,7 @@ import CharacterRenderer, {
 import OriginalCharacterModel from "../character/OriginalCharacterModel";
 import { resolveWorldCollisions } from "../../systems/CollisionSystem";
 import {
+  getGrappleDirection,
   findGrappleTarget,
   getGrappleSideOffset,
 } from "../../systems/GrappleController";
@@ -39,6 +46,12 @@ type Tether = {
   side: "left" | "right";
   anchor: THREE.Vector3;
   length: number;
+};
+
+type CableShot = {
+  id: number;
+  side: "left" | "right";
+  direction: THREE.Vector3;
 };
 
 export type CameraMode = "first-person" | "third-person";
@@ -93,19 +106,36 @@ function Cable({
   player,
   anchor,
   side,
+  shot,
+  paused,
+  onShotComplete,
 }: {
   player: RefObject<THREE.Group | null>;
-  anchor: THREE.Vector3;
+  anchor: THREE.Vector3 | null;
   side: "left" | "right";
+  shot: CableShot | null;
+  paused: boolean;
+  onShotComplete: (id: number) => void;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const marker = useRef<THREE.Mesh>(null);
   const start = useRef(new THREE.Vector3());
+  const endpoint = useRef(new THREE.Vector3());
   const direction = useRef(new THREE.Vector3());
   const up = useRef(new THREE.Vector3(0, 1, 0));
+  const shotAge = useRef(0);
+  const activeShotId = useRef<number | null>(null);
+  const completedShot = useRef(false);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!player.current || !mesh.current || !marker.current) return;
+
+    if (shot?.id !== activeShotId.current) {
+      activeShotId.current = shot?.id ?? null;
+      shotAge.current = 0;
+      completedShot.current = false;
+    }
+    if (shot && !paused) shotAge.current += delta;
 
     start.current.copy(
       getHookPosition(
@@ -115,7 +145,35 @@ function Cable({
         player.current.scale.x,
       ),
     );
-    direction.current.copy(anchor).sub(start.current);
+
+    let cableEnd = anchor;
+    if (shot) {
+      const duration = 0.42;
+      if (shotAge.current >= duration) {
+        mesh.current.visible = false;
+        marker.current.visible = false;
+        if (!completedShot.current) {
+          completedShot.current = true;
+          onShotComplete(shot.id);
+        }
+        return;
+      }
+
+      const extension =
+        shotAge.current < 0.14
+          ? THREE.MathUtils.smoothstep(shotAge.current, 0, 0.14)
+          : 1 - THREE.MathUtils.smoothstep(shotAge.current, 0.14, duration);
+      cableEnd = endpoint.current
+        .copy(start.current)
+        .addScaledVector(shot.direction, 28 * extension);
+    }
+    if (!cableEnd) {
+      mesh.current.visible = false;
+      marker.current.visible = false;
+      return;
+    }
+
+    direction.current.copy(cableEnd).sub(start.current);
     const distance = direction.current.length();
 
     if (distance < 0.01) {
@@ -125,14 +183,17 @@ function Cable({
     }
 
     mesh.current.visible = true;
-    marker.current.visible = true;
-    mesh.current.position.copy(start.current).add(anchor).multiplyScalar(0.5);
+    marker.current.visible = !shot;
+    mesh.current.position
+      .copy(start.current)
+      .add(cableEnd)
+      .multiplyScalar(0.5);
     mesh.current.quaternion.setFromUnitVectors(
       up.current,
       direction.current.normalize(),
     );
     mesh.current.scale.set(1, distance, 1);
-    marker.current.position.copy(anchor);
+    if (anchor) marker.current.position.copy(anchor);
   });
 
   return (
@@ -182,11 +243,16 @@ export default function Character({
   const metricsTimer = useRef(0);
   const smoothedFps = useRef(0);
   const [visibleTethers, setVisibleTethers] = useState<Tether[]>([]);
+  const [visibleShots, setVisibleShots] = useState<CableShot[]>([]);
   const [transformed, setTransformed] = useState(false);
   const [abilityActive, setAbilityActive] = useState(false);
   const [moving, setMoving] = useState(false);
+  const shotId = useRef(0);
   const [, getKeys] = useKeyboardControls<ControlName>();
   const { camera } = useThree();
+  const completeCableShot = useCallback((id: number) => {
+    setVisibleShots((shots) => shots.filter((shot) => shot.id !== id));
+  }, []);
 
   useFrame((_, delta) => {
     const character = characterRef.current;
@@ -231,6 +297,7 @@ export default function Character({
           if (nextTransformed) {
             tethersRef.current = [];
             setVisibleTethers([]);
+            setVisibleShots([]);
             onAbilityEffect(profile.effect);
           }
         } else if (simulationTime.current >= abilityReadyAt.current) {
@@ -277,20 +344,25 @@ export default function Character({
             (tether) => tether.side !== side,
           );
           setVisibleTethers([...tethersRef.current]);
+          setVisibleShots((shots) => shots.filter((shot) => shot.side !== side));
           continue;
         }
 
-        const occupied = new Set(
-          tethersRef.current.map((tether) => tether.id),
+        const viewDirection = camera.getWorldDirection(new THREE.Vector3());
+        const direction = getGrappleDirection(
+          character,
+          aimPitch.current,
+          viewDirection,
         );
         const selected = findGrappleTarget(
           character,
           side,
-          occupied,
           aimPitch.current,
+          viewDirection,
         );
 
         if (selected) {
+          setVisibleShots((shots) => shots.filter((shot) => shot.side !== side));
           tethersRef.current = [
             ...tethersRef.current,
             {
@@ -301,25 +373,31 @@ export default function Character({
             },
           ];
           setVisibleTethers([...tethersRef.current]);
+        } else {
+          shotId.current += 1;
+          setVisibleShots((shots) => [
+            ...shots.filter((shot) => shot.side !== side),
+            { id: shotId.current, side, direction },
+          ]);
         }
       }
 
-      const input = new THREE.Vector3(
-        Number(keys.right) - Number(keys.left),
-        0,
-        Number(keys.backward) - Number(keys.forward),
-      );
-      if (input.lengthSq() > 0) {
-        input.normalize();
-        const forward = camera.getWorldDirection(new THREE.Vector3());
-        forward.y = 0;
-        forward.normalize();
-        const right = new THREE.Vector3()
-          .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+      const forwardAmount = Number(keys.forward) - Number(keys.backward);
+      const rightAmount = Number(keys.right) - Number(keys.left);
+      if (forwardAmount !== 0 || rightAmount !== 0) {
+        const cameraForward = camera.getWorldDirection(new THREE.Vector3());
+        cameraForward.y = 0;
+        if (cameraForward.lengthSq() < 0.0001) {
+          cameraForward.set(0, 0, 1).applyEuler(character.rotation);
+        }
+        cameraForward.normalize();
+        const cameraRight = new THREE.Vector3()
+          .crossVectors(new THREE.Vector3(0, 1, 0), cameraForward)
           .normalize();
-        const direction = forward
-          .multiplyScalar(-input.z)
-          .add(right.multiplyScalar(input.x))
+        const direction = cameraForward
+          .clone()
+          .multiplyScalar(forwardAmount)
+          .addScaledVector(cameraRight, rightAmount)
           .normalize();
         const grounded = position.y <= 0.02;
         const baseAcceleration =
@@ -338,7 +416,12 @@ export default function Character({
               : 1);
         speed.x += direction.x * acceleration * fixedStep;
         speed.z += direction.z * acceleration * fixedStep;
-        character.rotation.y = Math.atan2(direction.x, direction.z);
+        const facingDirection =
+          keys.backward && !keys.forward ? cameraForward : direction;
+        character.rotation.y = Math.atan2(
+          facingDirection.x,
+          facingDirection.z,
+        );
       }
 
       speed.y -= gravity * fixedStep;
@@ -493,10 +576,24 @@ export default function Character({
       </group>
       {visibleTethers.map((tether) => (
         <Cable
-          key={tether.side}
+          key={`tether-${tether.side}`}
           player={characterRef}
           anchor={tether.anchor}
           side={tether.side}
+          shot={null}
+          paused={paused}
+          onShotComplete={completeCableShot}
+        />
+      ))}
+      {visibleShots.map((shot) => (
+        <Cable
+          key={`shot-${shot.id}`}
+          player={characterRef}
+          anchor={null}
+          side={shot.side}
+          shot={shot}
+          paused={paused}
+          onShotComplete={completeCableShot}
         />
       ))}
     </>

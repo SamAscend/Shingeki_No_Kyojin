@@ -65,7 +65,6 @@ const raycaster = new THREE.Raycaster();
 const characterPosition = new THREE.Vector3();
 const characterRotation = new THREE.Quaternion();
 const localForward = new THREE.Vector3(0, 0, 1);
-const localRight = new THREE.Vector3(1, 0, 0);
 const shoulderOffset = new THREE.Vector3();
 const characterScale = new THREE.Vector3();
 const origin = new THREE.Vector3();
@@ -73,25 +72,32 @@ const worldUp = new THREE.Vector3(0, 1, 0);
 
 export function getGrappleDirection(
   character: THREE.Object3D,
-  side: GrappleSide,
   pitch = 0,
+  viewDirection?: THREE.Vector3,
 ) {
   character.getWorldQuaternion(characterRotation);
-  const direction = localForward
-    .clone()
-    .applyAxisAngle(localRight, -pitch)
-    .applyQuaternion(characterRotation)
-    .applyAxisAngle(worldUp, side === "left" ? 0.48 : -0.48)
-    .normalize();
+  const forward = viewDirection
+    ? new THREE.Vector3(viewDirection.x, 0, viewDirection.z)
+    : localForward
+        .clone()
+        .applyQuaternion(characterRotation)
+        .setY(0);
+  if (forward.lengthSq() < 0.0001) {
+    forward.copy(localForward).applyQuaternion(characterRotation).setY(0);
+  }
+  forward.normalize();
 
-  return direction;
+  const right = new THREE.Vector3().crossVectors(worldUp, forward).normalize();
+  forward.applyAxisAngle(right, -pitch).normalize();
+
+  return forward;
 }
 
 export function findGrappleTarget(
   character: THREE.Object3D,
   side: GrappleSide,
-  occupiedIds: ReadonlySet<number>,
   pitch = 0,
+  viewDirection?: THREE.Vector3,
 ): GrappleTarget | null {
   character.getWorldPosition(characterPosition);
   character.getWorldQuaternion(characterRotation);
@@ -105,7 +111,10 @@ export function findGrappleTarget(
     .applyQuaternion(characterRotation);
   origin.copy(characterPosition).add(shoulderOffset);
 
-  raycaster.set(origin, getGrappleDirection(character, side, pitch));
+  raycaster.set(
+    origin,
+    getGrappleDirection(character, pitch, viewDirection),
+  );
   raycaster.near = 0;
   raycaster.far = 80;
 
@@ -114,7 +123,7 @@ export function findGrappleTarget(
   if (!hit) return null;
 
   const id = targetIds.get(hit.object);
-  if (id === undefined || occupiedIds.has(id)) return null;
+  if (id === undefined) return null;
   if (!hasClearGrapplePath(origin, hit.point, id)) return null;
 
   return {

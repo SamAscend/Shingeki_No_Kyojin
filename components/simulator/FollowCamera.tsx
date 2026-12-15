@@ -37,6 +37,8 @@ export default function FollowCamera({
   const previousToggle = useRef(false);
   const yaw = useRef(0);
   const pitch = useRef(0.12);
+  const yawVelocity = useRef(0);
+  const pitchVelocity = useRef(0);
   const desiredPosition = useRef(new THREE.Vector3());
   const lookTarget = useRef(new THREE.Vector3());
   const smoothedLookTarget = useRef(new THREE.Vector3());
@@ -49,10 +51,12 @@ export default function FollowCamera({
     const player = target.current;
     if (!player) return;
 
-    const dt = Math.min(delta, 0.033);
+    const dt = Math.min(delta, 0.05);
     const keys = getKeys();
     if (paused) {
       previousToggle.current = keys.viewToggle;
+      yawVelocity.current = 0;
+      pitchVelocity.current = 0;
       return;
     }
 
@@ -69,18 +73,28 @@ export default function FollowCamera({
     }
     previousToggle.current = keys.viewToggle;
 
-    const rotationSpeed = settings.sensitivity;
-    yaw.current +=
-      (Number(keys.cameraRight) - Number(keys.cameraLeft)) *
-      rotationSpeed *
-      dt;
+    const yawInput = Number(keys.cameraRight) - Number(keys.cameraLeft);
+    const pitchInput = Number(keys.cameraDown) - Number(keys.cameraUp);
+    yawVelocity.current = THREE.MathUtils.damp(
+      yawVelocity.current,
+      yawInput * settings.sensitivity,
+      16,
+      dt,
+    );
+    pitchVelocity.current = THREE.MathUtils.damp(
+      pitchVelocity.current,
+      pitchInput * settings.sensitivity,
+      16,
+      dt,
+    );
+    yaw.current = THREE.MathUtils.euclideanModulo(
+      yaw.current + yawVelocity.current * dt + Math.PI,
+      Math.PI * 2,
+    ) - Math.PI;
     pitch.current = THREE.MathUtils.clamp(
-      pitch.current +
-        (Number(keys.cameraDown) - Number(keys.cameraUp)) *
-          rotationSpeed *
-          dt,
-      -0.55,
-      0.65,
+      pitch.current + pitchVelocity.current * dt,
+      -0.7,
+      0.8,
     );
 
     const position = player.position;

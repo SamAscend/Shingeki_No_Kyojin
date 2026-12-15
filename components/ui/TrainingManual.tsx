@@ -22,7 +22,8 @@ const sections: { id: Section; label: string }[] = [
 
 const manualContent: Record<Exclude<Section, "settings">, string[]> = {
   controls: [
-    "Arrow keys — Move",
+    "Arrow Up / Down — Walk forward / backward",
+    "Arrow Left / Right — Move laterally",
     "Q / E — Fire or release the left / right cable independently",
     "R / F — Aim the cable higher / lower",
     "Shift — Boost and reel in while tethered",
@@ -34,7 +35,8 @@ const manualContent: Record<Exclude<Section, "settings">, string[]> = {
     "Esc — Close this manual",
   ],
   guide: [
-    "Aim at a building or wall, then press Q or E to attach a cable.",
+    "Aim the camera at a building or wall, then press Q or E to attach a cable.",
+    "If no anchor is hit, the cable still fires and retracts without pulling you.",
     "Use both cables to steer around anchor points.",
     "Hold Shift while tethered to boost and reel in.",
     "Release a cable at the right moment to keep your momentum.",
@@ -136,7 +138,7 @@ export default function TrainingManual({
                     <input
                       type="range"
                       min="0.2"
-                      max="1.6"
+                      max="2.5"
                       step="0.05"
                       value={settings.sensitivity}
                       onChange={(event) =>

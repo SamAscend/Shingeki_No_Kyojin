@@ -4,6 +4,6 @@ export type CameraSettings = {
 };
 
 export const defaultCameraSettings: CameraSettings = {
-  sensitivity: 0.75,
-  followSpeed: 5,
+  sensitivity: 1.4,
+  followSpeed: 8,
 };
