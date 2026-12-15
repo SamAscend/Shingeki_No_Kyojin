@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 import { carriageRoutes } from "../../systems/TrafficRoutes";
-import type { TransformationBlast } from "../../systems/WorldDamage";
+import type { WorldEffect } from "../../systems/WorldDamage";
 
 function Horse({ phase }: { phase: number }) {
   const legs = useRef<THREE.Group>(null);
@@ -152,12 +152,12 @@ function Pedestrian({
   startZ,
   side,
   phase,
-  blast,
+  worldEffect,
 }: {
   startZ: number;
   side: number;
   phase: number;
-  blast: TransformationBlast | null;
+  worldEffect: WorldEffect | null;
 }) {
   const person = useRef<THREE.Group>(null);
   const legs = useRef<THREE.Group>(null);
@@ -179,21 +179,30 @@ function Pedestrian({
     const pathZ = pathStart + progress;
     const baseX = side * 4.9;
 
-    if (blast && blast.id !== processedBlastId.current) {
-      processedBlastId.current = blast.id;
-      const offsetX = baseX - blast.position.x;
-      const offsetZ = pathZ - blast.position.z;
+    if (worldEffect && worldEffect.id !== processedBlastId.current) {
+      processedBlastId.current = worldEffect.id;
+      const offsetX = baseX - worldEffect.position.x;
+      const offsetZ = pathZ - worldEffect.position.z;
       const distance = Math.hypot(offsetX, offsetZ);
-      if (distance <= blast.radius) {
-        const strength = 1 - distance / blast.radius;
+      if (distance <= worldEffect.radius) {
+        const strength = 1 - distance / worldEffect.radius;
         const directionX = distance > 0.001 ? offsetX / distance : 1;
         const directionZ = distance > 0.001 ? offsetZ / distance : 0;
-        knockback.current.set(
-          directionX * 24 * strength,
-          0,
-          directionZ * 24 * strength,
-        );
-        toppledUntil.current = time + 1.5;
+        if (worldEffect.kind === "tornado") {
+          knockback.current.set(
+            (directionX * 9 - directionZ * 14) * strength,
+            0,
+            (directionZ * 9 + directionX * 14) * strength,
+          );
+          toppledUntil.current = time + 2.5;
+        } else {
+          knockback.current.set(
+            directionX * 24 * strength,
+            0,
+            directionZ * 24 * strength,
+          );
+          toppledUntil.current = time + 1.5;
+        }
         toppleDirection.current = directionX >= 0 ? 1 : -1;
       }
     }
@@ -268,9 +277,9 @@ function Pedestrian({
 }
 
 export default function AmbientLife({
-  blast,
+  worldEffect,
 }: {
-  blast: TransformationBlast | null;
+  worldEffect: WorldEffect | null;
 }) {
   return (
     <group>
@@ -289,7 +298,7 @@ export default function AmbientLife({
           startZ={z}
           side={-1}
           phase={index}
-          blast={blast}
+          worldEffect={worldEffect}
         />
       ))}
       {[-65, -20, 24, 68].map((z, index) => (
@@ -298,7 +307,7 @@ export default function AmbientLife({
           startZ={z}
           side={1}
           phase={index + 2}
-          blast={blast}
+          worldEffect={worldEffect}
         />
       ))}
     </group>

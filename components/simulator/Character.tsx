@@ -80,6 +80,7 @@ type Props = {
   paused: boolean;
   onAbilityEffect: (effect: AbilityEffect) => void;
   onTransformationBlast: (position: THREE.Vector3) => void;
+  onTornado: (position: THREE.Vector3) => void;
   onModelError: (message: string) => void;
 };
 
@@ -229,6 +230,7 @@ export default function Character({
   paused,
   onAbilityEffect,
   onTransformationBlast,
+  onTornado,
   onModelError,
 }: Props) {
   const velocity = useRef(new THREE.Vector3());
@@ -237,6 +239,7 @@ export default function Character({
   const aimPitch = useRef(0);
   const formScale = useRef(1);
   const transformedRef = useRef(false);
+  const tornadoActive = useRef(false);
   const abilityActiveRef = useRef(false);
   const abilityActiveUntil = useRef(0);
   const abilityReadyAt = useRef(0);
@@ -249,6 +252,7 @@ export default function Character({
   const [transformed, setTransformed] = useState(false);
   const [abilityActive, setAbilityActive] = useState(false);
   const [moving, setMoving] = useState(false);
+  const visualRef = useRef<THREE.Group>(null);
   const shotId = useRef(0);
   const [, getKeys] = useKeyboardControls<ControlName>();
   const { camera } = useThree();
@@ -301,9 +305,11 @@ export default function Character({
             setVisibleTethers([]);
             setVisibleShots([]);
             onAbilityEffect(profile.effect);
-            onTransformationBlast(
-              character.getWorldPosition(new THREE.Vector3()),
-            );
+            if (profile.id === "bram") {
+              onTransformationBlast(
+                character.getWorldPosition(new THREE.Vector3()),
+              );
+            }
           }
         } else if (simulationTime.current >= abilityReadyAt.current) {
           abilityActiveUntil.current =
@@ -313,6 +319,14 @@ export default function Character({
           abilityActiveRef.current = true;
           setAbilityActive(true);
           onAbilityEffect(profile.effect);
+          if (profile.ability === "tornado") {
+            tethersRef.current = [];
+            setVisibleTethers([]);
+            setVisibleShots([]);
+            if (visualRef.current) visualRef.current.visible = false;
+            tornadoActive.current = true;
+            onTornado(character.getWorldPosition(new THREE.Vector3()));
+          }
         }
       }
 
@@ -322,6 +336,10 @@ export default function Character({
       ) {
         abilityActiveRef.current = false;
         setAbilityActive(false);
+        if (tornadoActive.current && visualRef.current) {
+          visualRef.current.visible = true;
+          tornadoActive.current = false;
+        }
       }
 
       const targetScale =
@@ -560,24 +578,26 @@ export default function Character({
   return (
     <>
       <group ref={characterRef} position={[0, 0, 0]}>
-        {profile.modelPath ? (
-          <CharacterModelBoundary
-            resetKey={profile.modelPath}
-            fallback={null}
-            onError={(error) => onModelError(error.message)}
-          >
-            <Suspense fallback={null}>
-              <CharacterRenderer
-                modelPath={profile.modelPath}
-                modelScale={profile.modelScale}
-                modelRotationY={profile.modelRotationY}
-                moving={moving}
-              />
-            </Suspense>
-          </CharacterModelBoundary>
-        ) : (
-          <OriginalCharacterModel profile={profile} moving={moving} />
-        )}
+        <group ref={visualRef}>
+          {profile.modelPath ? (
+            <CharacterModelBoundary
+              resetKey={profile.modelPath}
+              fallback={null}
+              onError={(error) => onModelError(error.message)}
+            >
+              <Suspense fallback={null}>
+                <CharacterRenderer
+                  modelPath={profile.modelPath}
+                  modelScale={profile.modelScale}
+                  modelRotationY={profile.modelRotationY}
+                  moving={moving}
+                />
+              </Suspense>
+            </CharacterModelBoundary>
+          ) : (
+            <OriginalCharacterModel profile={profile} moving={moving} />
+          )}
+        </group>
       </group>
       {visibleTethers.map((tether) => (
         <Cable

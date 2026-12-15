@@ -9,22 +9,26 @@ import CharacterRenderer, {
 } from "./CharacterRenderer";
 import OriginalCharacterModel from "./OriginalCharacterModel";
 import type { CharacterProfile } from "../../systems/CharacterProfiles";
+import { getMessages, type Language } from "../../systems/Localization";
 
 export default function CharacterPreview3D({
   profile,
   visible,
+  language,
 }: {
   profile: CharacterProfile;
   visible: boolean;
+  language: Language;
 }) {
   const [failedModelPath, setFailedModelPath] = useState<string | null>(null);
   const modelFailed =
     profile.modelPath !== null && failedModelPath === profile.modelPath;
+  const text = getMessages(language).selection;
 
   return (
     <div
       className="character-preview-viewport"
-      aria-label={`${profile.name} rotatable 3D preview`}
+      aria-label={`${profile.name} ${text.previewLabel}`}
     >
       <Canvas
         frameloop={visible ? "always" : "never"}
@@ -80,7 +84,7 @@ export default function CharacterPreview3D({
       </Canvas>
       {modelFailed && (
         <div className="preview-model-error" role="status">
-          Could not load <code>{profile.modelPath}</code>. Check the file path.
+          {text.modelFailed} <code>{profile.modelPath}</code>. {text.checkModelPath}
         </div>
       )}
     </div>

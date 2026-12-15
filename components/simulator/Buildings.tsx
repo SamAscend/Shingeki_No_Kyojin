@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import type { TransformationBlast } from "../../systems/WorldDamage";
+import type { WorldEffect } from "../../systems/WorldDamage";
 import { markBuildingsDestroyed } from "../../systems/WorldDamage";
 
 type BuildingData = {
@@ -151,9 +151,9 @@ function Rubble({ data, id }: { data: BuildingData; id: number }) {
 }
 
 export default function Buildings({
-  blast,
+  worldEffect,
 }: {
-  blast: TransformationBlast | null;
+  worldEffect: WorldEffect | null;
 }) {
   const windows = useRef<THREE.InstancedMesh>(null);
   const processedBlastId = useRef(0);
@@ -223,21 +223,21 @@ export default function Buildings({
   }, []);
 
   useEffect(() => {
-    if (!blast || blast.id === processedBlastId.current) return;
-    processedBlastId.current = blast.id;
+    if (!worldEffect || worldEffect.id === processedBlastId.current) return;
+    processedBlastId.current = worldEffect.id;
 
     const affectedIds = buildings.flatMap((building, id) => {
       const distance = Math.hypot(
-        building.position[0] - blast.position.x,
-        building.position[2] - blast.position.z,
+        building.position[0] - worldEffect.position.x,
+        building.position[2] - worldEffect.position.z,
       );
-      return distance <= blast.radius && !destroyedIds.has(id) ? [id] : [];
+      return distance <= worldEffect.radius && !destroyedIds.has(id) ? [id] : [];
     });
     if (affectedIds.length === 0) return;
 
     markBuildingsDestroyed(affectedIds);
     setDestroyedIds((current) => new Set([...current, ...affectedIds]));
-  }, [blast, destroyedIds]);
+  }, [worldEffect, destroyedIds]);
 
   useLayoutEffect(() => {
     if (!windows.current) return;

@@ -1,47 +1,51 @@
 "use client";
 
 import type { CharacterMetrics } from "../simulator/Character";
+import { getMessages, type Language } from "../../systems/Localization";
 
 export default function SimulatorHUD({
   metrics,
   modelStatus,
+  language,
 }: {
   metrics: CharacterMetrics;
   modelStatus: string | null;
+  language: Language;
 }) {
+  const text = getMessages(language).hud;
   return (
     <div className="sim-hud">
       <header className="hud-header">
         <div>
           <h1>ODM SIMULATOR</h1>
-          <p>MEDIEVAL WALLED DISTRICT // TRAINING PROTOTYPE</p>
+          <p>{text.subtitle}</p>
         </div>
         <span className="status">
           <span className="status-dot" />
-          SYSTEM ONLINE
+          {text.online}
         </span>
       </header>
 
       <div className="hud-bottom">
         <div className="phase-panel">
-          <span>ACTIVE SCOUT</span>
+          <span>{text.scout}</span>
           <strong>{metrics.characterName}</strong>
           {modelStatus && <small>{modelStatus}</small>}
           <small>{metrics.cameraMode.toUpperCase()}</small>
           <small>
-            LEFT {metrics.leftTethered ? "LINKED" : "READY"} // RIGHT{" "}
-            {metrics.rightTethered ? "LINKED" : "READY"}
+            LEFT {metrics.leftTethered ? text.linked : text.ready} // RIGHT{" "}
+            {metrics.rightTethered ? text.linked : text.ready}
           </small>
           <small>
             {metrics.transformed
-              ? "FORM ACTIVE"
+              ? text.formActive
               : metrics.abilityActive
-                ? "ABILITY ACTIVE"
-                : "T · SPECIAL ABILITY"}
+                ? text.abilityActive
+                : text.abilityHint}
           </small>
-          <small>{metrics.fps.toFixed(0)} FPS // {metrics.tetherCount}/2 CABLES</small>
-          <small>SPEED {metrics.speed.toFixed(1)} M/S</small>
-          <small>ALTITUDE {metrics.altitude.toFixed(1)} M</small>
+          <small>{metrics.fps.toFixed(0)} FPS // {metrics.tetherCount}/2 {text.cables}</small>
+          <small>{text.speed} {metrics.speed.toFixed(1)} M/S</small>
+          <small>{text.altitude} {metrics.altitude.toFixed(1)} M</small>
         </div>
       </div>
     </div>

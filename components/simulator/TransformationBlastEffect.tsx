@@ -4,12 +4,12 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
-import type { TransformationBlast } from "../../systems/WorldDamage";
+import type { WorldEffect } from "../../systems/WorldDamage";
 
 export default function TransformationBlastEffect({
-  blast,
+  worldEffect,
 }: {
-  blast: TransformationBlast | null;
+  worldEffect: WorldEffect | null;
 }) {
   const group = useRef<THREE.Group>(null);
   const flash = useRef<THREE.Mesh>(null);
@@ -23,10 +23,10 @@ export default function TransformationBlastEffect({
   const elapsed = useRef(0);
 
   useFrame((_, delta) => {
-    if (!blast || !group.current) return;
+    if (!worldEffect || worldEffect.kind !== "blast" || !group.current) return;
 
-    if (activeBlastId.current !== blast.id) {
-      activeBlastId.current = blast.id;
+    if (activeBlastId.current !== worldEffect.id) {
+      activeBlastId.current = worldEffect.id;
       elapsed.current = 0;
       group.current.visible = true;
     }
@@ -36,16 +36,16 @@ export default function TransformationBlastEffect({
     const waveProgress = THREE.MathUtils.smoothstep(time, 0, 0.85);
     const flashProgress = THREE.MathUtils.smoothstep(time, 0, 0.38);
     const smokeProgress = THREE.MathUtils.smoothstep(time, 0.2, 2.6);
-    group.current.position.copy(blast.position);
+    group.current.position.copy(worldEffect.position);
 
     if (flash.current) {
-      flash.current.scale.setScalar(blast.radius * flashProgress);
+      flash.current.scale.setScalar(worldEffect.radius * flashProgress);
     }
     if (flashMaterial.current) {
       flashMaterial.current.opacity = 0.48 * (1 - flashProgress);
     }
     if (wave.current) {
-      wave.current.scale.setScalar(blast.radius * waveProgress);
+      wave.current.scale.setScalar(worldEffect.radius * waveProgress);
     }
     if (waveMaterial.current) {
       waveMaterial.current.opacity = 0.9 * (1 - waveProgress);
@@ -65,17 +65,17 @@ export default function TransformationBlastEffect({
       light.current.intensity = 140 * (1 - flashProgress);
     }
 
-    if (time >= 2.8) group.current.visible = false;
+    if (time >= worldEffect.duration) group.current.visible = false;
   });
 
-  if (!blast) return null;
+  if (!worldEffect || worldEffect.kind !== "blast") return null;
 
   return (
-    <group ref={group} position={blast.position} visible={false}>
+    <group ref={group} position={worldEffect.position} visible={false}>
       <pointLight
         ref={light}
         color="#ffca82"
-        distance={blast.radius * 2.5}
+        distance={worldEffect.radius * 2.5}
         decay={2}
       />
       <mesh ref={flash}>

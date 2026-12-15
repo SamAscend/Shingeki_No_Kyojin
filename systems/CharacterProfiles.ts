@@ -29,7 +29,7 @@ export type CharacterProfile = {
   visual: CharacterVisual;
   abilityName: string;
   abilityDescription: string;
-  ability: "shift" | "agility";
+  ability: "shift" | "agility" | "tornado";
   effect: AbilityEffect;
   formScale: number;
   movementMultiplier: number;
@@ -38,6 +38,8 @@ export type CharacterProfile = {
   abilityDuration: number;
   abilityCooldown: number;
 };
+
+const originalCharacterHeight = 2.254;
 
 export const characterProfiles: readonly CharacterProfile[] = [
   {
@@ -67,7 +69,7 @@ export const characterProfiles: readonly CharacterProfile[] = [
     abilityDescription: "Grows just above the district walls, but moves more slowly.",
     ability: "shift",
     effect: "spark",
-    formScale: 19.5,
+    formScale: 15 / originalCharacterHeight,
     movementMultiplier: 1,
     formMovementMultiplier: 0.78,
     agilityMultiplier: 1,
@@ -97,9 +99,9 @@ export const characterProfiles: readonly CharacterProfile[] = [
       cape: "#648b92",
       metal: "#a7bdc0",
     },
-    abilityName: "Flow State",
-    abilityDescription: "Boosts movement response for a short time.",
-    ability: "agility",
+    abilityName: "Tempest Vortex",
+    abilityDescription: "Summons a powerful tornado that scatters the surrounding area.",
+    ability: "tornado",
     effect: "surge",
     formScale: 1,
     movementMultiplier: 1.16,

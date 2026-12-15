@@ -8,9 +8,9 @@ import Roads from "./Roads";
 import RuralBridge from "./RuralBridge";
 import StreetProps from "./StreetProps";
 import Vegetation from "./Vegetation";
-import type { TransformationBlast } from "../../systems/WorldDamage";
+import type { WorldEffect } from "../../systems/WorldDamage";
 
-export default function World({ blast }: { blast: TransformationBlast | null }) {
+export default function World({ worldEffect }: { worldEffect: WorldEffect | null }) {
   return (
     <>
       <mesh
@@ -24,11 +24,11 @@ export default function World({ blast }: { blast: TransformationBlast | null }) 
       <Roads />
       <Market />
       <RuralBridge />
-      <Buildings blast={blast} />
+      <Buildings worldEffect={worldEffect} />
       <Vegetation />
       <CityWalls />
       <StreetProps />
-      <AmbientLife blast={blast} />
+      <AmbientLife worldEffect={worldEffect} />
       <ambientLight intensity={0.48} />
       <directionalLight
         position={[-45, 70, 32]}

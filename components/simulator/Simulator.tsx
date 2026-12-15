@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { KeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -10,6 +10,7 @@ import Character from "./Character";
 import FollowCamera from "./FollowCamera";
 import Atmosphere from "./Atmosphere";
 import TransformationBlastEffect from "./TransformationBlastEffect";
+import TornadoEffect from "./TornadoEffect";
 import type {
   CameraMode,
   CharacterMetrics,
@@ -18,6 +19,8 @@ import type {
 import SimulatorHUD from "../ui/SimulatorHUD";
 import CharacterSelection from "../ui/CharacterSelection";
 import TrainingManual from "../ui/TrainingManual";
+import MainMenu, { type MainMenuView } from "../ui/MainMenu";
+import InGameMenu from "../ui/InGameMenu";
 import TransformationOverlay, {
   type TransformationTrigger,
 } from "../ui/TransformationOverlay";
@@ -32,8 +35,17 @@ import {
 } from "../../systems/CameraSettings";
 import {
   transformationBlastRadius,
-  type TransformationBlast,
+  tornadoDuration,
+  tornadoRadius,
+  clearDestroyedBuildings,
+  type WorldEffect,
 } from "../../systems/WorldDamage";
+import {
+  getMessages,
+  type Language,
+} from "../../systems/Localization";
+
+type Screen = MainMenuView | "select" | "game";
 
 const keyboardMap = [
   { name: "forward", keys: ["ArrowUp"] },
@@ -62,9 +74,10 @@ function Scene({
   cameraSettings,
   onAbilityEffect,
   onTransformationBlast,
+  onTornado,
   onModelError,
   shakeId,
-  blast,
+  worldEffect,
 }: {
   onMetrics: (metrics: FlightMetrics) => void;
   onCameraModeChange: (mode: CameraMode) => void;
@@ -73,15 +86,16 @@ function Scene({
   cameraSettings: CameraSettings;
   onAbilityEffect: (effect: AbilityEffect) => void;
   onTransformationBlast: (position: THREE.Vector3) => void;
+  onTornado: (position: THREE.Vector3) => void;
   onModelError: (message: string) => void;
   shakeId: number;
-  blast: TransformationBlast | null;
+  worldEffect: WorldEffect | null;
 }) {
   const characterRef = useRef<THREE.Group>(null);
 
   return (
     <>
-      <World blast={blast} />
+      <World worldEffect={worldEffect} />
       <Atmosphere />
       <Character
         characterRef={characterRef}
@@ -90,6 +104,7 @@ function Scene({
         paused={paused}
         onAbilityEffect={onAbilityEffect}
         onTransformationBlast={onTransformationBlast}
+        onTornado={onTornado}
         onModelError={onModelError}
       />
       <FollowCamera
@@ -99,7 +114,8 @@ function Scene({
         paused={paused}
         shakeId={shakeId}
       />
-      <TransformationBlastEffect blast={blast} />
+      <TransformationBlastEffect worldEffect={worldEffect} />
+      <TornadoEffect worldEffect={worldEffect} target={characterRef} />
     </>
   );
 }
@@ -108,15 +124,18 @@ export default function Simulator() {
   const [selectedCharacter, setSelectedCharacter] =
     useState<CharacterId>("tarin");
   const [modelError, setModelError] = useState<string | null>(null);
-  const [started, setStarted] = useState(false);
+  const [screen, setScreen] = useState<Screen>("home");
+  const [language, setLanguage] = useState<Language>("id");
   const [manualOpen, setManualOpen] = useState(false);
+  const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
   const [cameraSettings, setCameraSettings] =
     useState<CameraSettings>(defaultCameraSettings);
   const [effectTrigger, setEffectTrigger] =
     useState<TransformationTrigger | null>(null);
-  const [blast, setBlast] = useState<TransformationBlast | null>(null);
+  const [worldEffect, setWorldEffect] = useState<WorldEffect | null>(null);
   const effectId = useRef(0);
-  const blastId = useRef(0);
+  const worldEffectId = useRef(0);
+  const sceneKey = useRef(0);
   const [metrics, setMetrics] = useState<CharacterMetrics>({
     speed: 0,
     altitude: 0,
@@ -131,15 +150,22 @@ export default function Simulator() {
     cameraMode: "third-person",
   });
   const profile = getCharacterProfile(selectedCharacter);
-  const paused = !started || manualOpen;
+  const hudCopy = getMessages(language).hud;
+  const started = screen === "game";
+  const paused = !started || manualOpen || pauseMenuOpen;
   const modelStatus = profile.modelPath
     ? modelError
-      ? "MODEL LOAD FAILED"
+      ? hudCopy.modelLoadFailed
       : null
-    : "MODEL ASSET NOT INSTALLED";
+    : hudCopy.modelAssetMissing;
   const selectCharacter = useCallback((id: CharacterId) => {
     setSelectedCharacter(id);
     setModelError(null);
+  }, []);
+  const changeLanguage = useCallback((nextLanguage: Language) => {
+    setLanguage(nextLanguage);
+    window.localStorage.setItem("odm-language", nextLanguage);
+    document.documentElement.lang = nextLanguage;
   }, []);
   const updateMetrics = useCallback((next: FlightMetrics) => {
     setMetrics((current) => ({ ...current, ...next }));
@@ -153,18 +179,90 @@ export default function Simulator() {
   }, []);
   const triggerTransformationBlast = useCallback(
     (position: THREE.Vector3) => {
-      blastId.current += 1;
-      setBlast({
-        id: blastId.current,
+      worldEffectId.current += 1;
+      setWorldEffect({
+        id: worldEffectId.current,
+        kind: "blast",
         position: position.clone(),
         radius: transformationBlastRadius,
+        duration: 2.8,
       });
     },
     [],
   );
+  const triggerTornado = useCallback((position: THREE.Vector3) => {
+    worldEffectId.current += 1;
+    setWorldEffect({
+      id: worldEffectId.current,
+      kind: "tornado",
+      position: position.clone(),
+      radius: tornadoRadius,
+      duration: tornadoDuration,
+    });
+  }, []);
   const reportModelError = useCallback((message: string) => {
     setModelError(message);
   }, []);
+  const resetMetrics = useCallback((characterName: string) => {
+    setMetrics({
+      speed: 0,
+      altitude: 0,
+      tetherCount: 0,
+      leftTethered: false,
+      rightTethered: false,
+      boosting: false,
+      characterName,
+      abilityActive: false,
+      transformed: false,
+      fps: 0,
+      cameraMode: "third-person",
+    });
+  }, []);
+  const startGame = useCallback(() => {
+    clearDestroyedBuildings();
+    sceneKey.current += 1;
+    setWorldEffect(null);
+    setEffectTrigger(null);
+    setManualOpen(false);
+    setPauseMenuOpen(false);
+    resetMetrics(getCharacterProfile(selectedCharacter).name);
+    setScreen("game");
+  }, [resetMetrics, selectedCharacter]);
+  const exitGame = useCallback(() => {
+    clearDestroyedBuildings();
+    sceneKey.current += 1;
+    setWorldEffect(null);
+    setEffectTrigger(null);
+    setManualOpen(false);
+    setPauseMenuOpen(false);
+    resetMetrics(getCharacterProfile(selectedCharacter).name);
+    setScreen("home");
+  }, [resetMetrics, selectedCharacter]);
+
+  useEffect(() => {
+    const storedLanguage = window.localStorage.getItem("odm-language");
+    if (storedLanguage === "id" || storedLanguage === "en") {
+      setLanguage(storedLanguage);
+      document.documentElement.lang = storedLanguage;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!started) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (manualOpen) {
+        setManualOpen(false);
+      } else {
+        setPauseMenuOpen((open) => !open);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [manualOpen, started]);
 
   return (
     <KeyboardControls map={keyboardMap}>
@@ -178,6 +276,7 @@ export default function Simulator() {
           <color attach="background" args={["#84b8e3"]} />
           <fog attach="fog" args={["#a5c9e5", 105, 360]} />
           <Scene
+            key={sceneKey.current}
             onMetrics={updateMetrics}
             onCameraModeChange={updateCameraMode}
             profile={profile}
@@ -185,26 +284,63 @@ export default function Simulator() {
             cameraSettings={cameraSettings}
             onAbilityEffect={triggerAbilityEffect}
             onTransformationBlast={triggerTransformationBlast}
+            onTornado={triggerTornado}
             onModelError={reportModelError}
             shakeId={effectTrigger?.id ?? 0}
-            blast={blast}
+            worldEffect={worldEffect}
           />
         </Canvas>
       </div>
-      <SimulatorHUD metrics={metrics} modelStatus={modelStatus} />
+      {screen === "home" || screen === "menu" || screen === "settings" ? (
+        <MainMenu
+          view={screen}
+          selectedCharacter={selectedCharacter}
+          language={language}
+          settings={cameraSettings}
+          onLanguageChange={changeLanguage}
+          onSettingsChange={setCameraSettings}
+          onCharacterSelect={selectCharacter}
+          onViewChange={setScreen}
+          onStart={() => setScreen("select")}
+        />
+      ) : null}
+      {started && (
+        <SimulatorHUD
+          metrics={metrics}
+          modelStatus={modelStatus}
+          language={language}
+        />
+      )}
       <CharacterSelection
-        visible={!started}
+        visible={screen === "select"}
         selected={selectedCharacter}
         modelError={modelError}
+        language={language}
         onSelect={selectCharacter}
-        onStart={() => setStarted(true)}
+        onStart={startGame}
+        onBack={() => setScreen("home")}
       />
       {started && (
         <TrainingManual
           open={manualOpen}
           settings={cameraSettings}
+          language={language}
           onOpenChange={setManualOpen}
           onSettingsChange={setCameraSettings}
+          onLanguageChange={changeLanguage}
+        />
+      )}
+      {started && (
+        <InGameMenu
+          open={pauseMenuOpen}
+          language={language}
+          onOpenChange={setPauseMenuOpen}
+          onResume={() => setPauseMenuOpen(false)}
+          onControls={() => {
+            setPauseMenuOpen(false);
+            setManualOpen(true);
+          }}
+          onExit={exitGame}
         />
       )}
       <TransformationOverlay trigger={effectTrigger} />
