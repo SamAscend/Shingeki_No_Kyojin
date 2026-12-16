@@ -5,6 +5,13 @@ import * as THREE from "three";
 
 import type { WorldEffect } from "../../systems/WorldDamage";
 import { markBuildingsDestroyed } from "../../systems/WorldDamage";
+import {
+  farmFields,
+  middleSettlements,
+  outerSettlements,
+  type SettlementSite,
+  type SettlementStyle,
+} from "../../systems/WorldRegions";
 
 type BuildingData = {
   position: [number, number, number];
@@ -15,12 +22,16 @@ type BuildingData = {
   color: string;
   roofColor: string;
   chimney: boolean;
+  style: "inner" | SettlementStyle;
 };
 
 const buildings: BuildingData[] = [];
 const stonePalette = ["#8d877a", "#a09786", "#79796f", "#9a907f", "#807d73"];
 const roofPalette = ["#873e32", "#9a4939", "#75372e", "#a75540"];
 const blockSize = 13.5;
+const middlePalette = ["#a08f73", "#9a8b72", "#8d806c", "#aa9776"];
+const outerPalette = ["#887755", "#988260", "#827b58", "#9b895f"];
+const outerRoofPalette = ["#77533b", "#8b6040", "#6e5038"];
 
 for (let x = -5; x <= 5; x++) {
   for (let z = -5; z <= 5; z++) {
@@ -44,18 +55,58 @@ for (let x = -5; x <= 5; x++) {
       color: stonePalette[Math.floor(seed * stonePalette.length)],
       roofColor: roofPalette[Math.floor(variation * roofPalette.length)],
       chimney: seed > 0.38,
+      style: "inner",
     });
   }
 }
 
-export const anchorPoints = buildings.map((building, index) => ({
-  id: index,
-  position: new THREE.Vector3(
-    building.position[0],
-    building.height + building.roofHeight + 0.4,
-    building.position[2],
-  ),
-}));
+function addSettlement(site: SettlementSite) {
+  const isMiddle = site.style === "middle";
+  const spacing = isMiddle ? 10.5 : 9.5;
+  const minRadius = isMiddle ? 112 : 172;
+  const maxRadius = isMiddle ? 166 : 228;
+
+  for (let gridX = -site.radius; gridX <= site.radius; gridX++) {
+    for (let gridZ = -site.radius; gridZ <= site.radius; gridZ++) {
+      if (gridX === 0 || gridZ === 0) continue;
+
+      const x = site.center[0] + gridX * spacing;
+      const z = site.center[1] + gridZ * spacing;
+      const regionRadius = Math.hypot(x, z);
+      const roadRadius = isMiddle ? 140 : 185;
+      if (
+        regionRadius < minRadius ||
+        regionRadius > maxRadius ||
+        Math.abs(regionRadius - roadRadius) < 7
+      ) {
+        continue;
+      }
+
+      const seed = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
+      const variation = Math.abs(Math.cos(x * 45.164 + z * 11.73));
+      const width = isMiddle ? 5.5 + seed * 1.3 : 4.3 + seed * 1.2;
+      const depth = isMiddle ? 5.4 + variation * 1.4 : 4.4 + variation;
+      const height = isMiddle ? 5.8 + variation * 3 : 3.8 + variation * 2.2;
+      const palette = isMiddle ? middlePalette : outerPalette;
+      const roofs = isMiddle ? roofPalette : outerRoofPalette;
+
+      buildings.push({
+        position: [x, height / 2, z],
+        width,
+        height,
+        depth,
+        roofHeight: isMiddle ? 1.9 + seed * 0.9 : 1.5 + seed * 0.55,
+        color: palette[Math.floor(seed * palette.length)],
+        roofColor: roofs[Math.floor(variation * roofs.length)],
+        chimney: seed > (isMiddle ? 0.42 : 0.25),
+        style: site.style,
+      });
+    }
+  }
+}
+
+middleSettlements.forEach(addSettlement);
+outerSettlements.forEach(addSettlement);
 
 export const buildingBounds = buildings.map((building, id) => ({
   id,
@@ -103,6 +154,42 @@ function Building({ data }: { data: BuildingData }) {
           <meshStandardMaterial color="#6e6255" roughness={0.95} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+function FarmField({
+  field,
+}: {
+  field: (typeof farmFields)[number];
+}) {
+  const rows = Math.max(4, Math.floor(field.depth / 2.6));
+  return (
+    <group
+      position={[field.center[0], 0, field.center[1]]}
+      rotation={[0, field.rotation, 0]}
+    >
+      <mesh position={[0, 0.012, 0]} receiveShadow>
+        <planeGeometry args={[field.width, field.depth]} />
+        <meshStandardMaterial color="#82754d" roughness={1} />
+      </mesh>
+      {Array.from({ length: rows }, (_, index) => (
+        <mesh
+          key={`${field.id}-row-${index}`}
+          position={[
+            0,
+            0.11,
+            -field.depth / 2 + ((index + 0.5) * field.depth) / rows,
+          ]}
+          castShadow
+        >
+          <boxGeometry args={[field.width * 0.82, 0.18, 0.45]} />
+          <meshStandardMaterial
+            color={index % 2 === 0 ? "#a99c58" : "#8e914c"}
+            roughness={1}
+          />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -263,6 +350,9 @@ export default function Buildings({
         ) : (
           <Building key={id} data={building} />
         )
+      ))}
+      {farmFields.map((field) => (
+        <FarmField key={field.id} field={field} />
       ))}
       <instancedMesh
         ref={windows}

@@ -188,21 +188,12 @@ function Pedestrian({
         const strength = 1 - distance / worldEffect.radius;
         const directionX = distance > 0.001 ? offsetX / distance : 1;
         const directionZ = distance > 0.001 ? offsetZ / distance : 0;
-        if (worldEffect.kind === "tornado") {
-          knockback.current.set(
-            (directionX * 9 - directionZ * 14) * strength,
-            0,
-            (directionZ * 9 + directionX * 14) * strength,
-          );
-          toppledUntil.current = time + 2.5;
-        } else {
-          knockback.current.set(
-            directionX * 24 * strength,
-            0,
-            directionZ * 24 * strength,
-          );
-          toppledUntil.current = time + 1.5;
-        }
+        knockback.current.set(
+          directionX * 24 * strength,
+          0,
+          directionZ * 24 * strength,
+        );
+        toppledUntil.current = time + 1.5;
         toppleDirection.current = directionX >= 0 ? 1 : -1;
       }
     }

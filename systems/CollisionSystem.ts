@@ -2,15 +2,30 @@ import * as THREE from "three";
 
 import { buildingBounds } from "../components/simulator/Buildings";
 import { getCarriagePositions } from "./TrafficRoutes";
+import {
+  getBridgeSurfaceHeight,
+  getRiverCrossSection,
+  isOnBridge,
+} from "./RiverPath";
+import {
+  dockSurfaceHeight,
+  riverDocks,
+  riverWaypoints,
+} from "./WaterEnvironmentConfig";
 import { destroyedBuildingIds } from "./WorldDamage";
+import {
+  isWallGatePassable,
+  wallGateProfiles,
+} from "./WallGateSystem";
 
 const playerRadius = 0.34;
 const playerHeight = 2.2;
-const wallRings = [
-  { radius: 110, height: 22 },
-  { radius: 170, height: 29 },
-  { radius: 232, height: 36 },
-];
+const wallRings = wallGateProfiles.map(({ id, radius, height, gateWidth }) => ({
+  id,
+  radius,
+  height,
+  gateWidth,
+}));
 const buildingBoxes = buildingBounds.map(
   (building) =>
     new THREE.Box3(
@@ -19,7 +34,6 @@ const buildingBoxes = buildingBounds.map(
     ),
 );
 const hitPoint = new THREE.Vector3();
-const grappleHitPoint = new THREE.Vector3();
 
 function getWallHitDistance(
   origin: THREE.Vector3,
@@ -54,6 +68,14 @@ function getWallHitDistance(
       const x = origin.x + direction.x * distance;
       const y = origin.y + direction.y * distance;
       const z = origin.z + direction.z * distance;
+      const gate = wallRings.find(
+        (entry) =>
+          entry.id === wall.id &&
+          z > 0 &&
+          Math.abs(x) <= entry.gateWidth / 2 &&
+          isWallGatePassable(entry.id, y, 0.05),
+      );
+      if (gate) continue;
       if (y < 0 || y > wall.height) continue;
       if (z > 0 && Math.abs(x) < 5.2) continue;
       closest = distance;
@@ -69,8 +91,10 @@ export function resolveWorldCollisions(
   time: number,
   previousPosition: THREE.Vector3,
   characterScale = 1,
+  collisionRadiusMultiplier = 1,
 ) {
-  const scaledPlayerRadius = playerRadius * characterScale;
+  const scaledPlayerRadius =
+    playerRadius * characterScale * collisionRadiusMultiplier;
   const scaledPlayerHeight = playerHeight * characterScale;
   const carriages = getCarriagePositions(time);
   for (let pass = 0; pass < 2; pass++) {
@@ -159,12 +183,69 @@ export function resolveWorldCollisions(
       }
     }
 
+    const riverStartZ = riverWaypoints[0].position[2];
+    const riverEndZ = riverWaypoints[riverWaypoints.length - 1].position[2];
+    if (
+      position.y < 0.8 &&
+      position.z >= riverStartZ &&
+      position.z <= riverEndZ &&
+      !isOnBridge(position.x, position.z)
+    ) {
+      const { centerX, halfWidth } = getRiverCrossSection(position.z);
+      const riverEdge = halfWidth + scaledPlayerRadius + 0.15;
+      if (Math.abs(position.x - centerX) < riverEdge) {
+        const side =
+          Math.sign(position.x - centerX) ||
+          Math.sign(previousPosition.x - centerX) ||
+          -1;
+        position.x = centerX + side * riverEdge;
+        if (velocity.x * side < 0) velocity.x = 0;
+      }
+    }
+
+    const bridgeSurface = getBridgeSurfaceHeight(position.x, position.z);
+    if (
+      bridgeSurface > 0 &&
+      velocity.y <= 0 &&
+      position.y < bridgeSurface
+    ) {
+      position.y = bridgeSurface;
+      velocity.y = 0;
+    }
+
+    for (const dock of riverDocks) {
+      const offsetX = position.x - dock.position[0];
+      const offsetZ = position.z - dock.position[2];
+      const localX =
+        offsetX * Math.cos(dock.rotation) -
+        offsetZ * Math.sin(dock.rotation);
+      const localZ =
+        offsetX * Math.sin(dock.rotation) +
+        offsetZ * Math.cos(dock.rotation);
+      if (
+        Math.abs(localX) < 4 + scaledPlayerRadius &&
+        Math.abs(localZ) < 6 + scaledPlayerRadius &&
+        velocity.y <= 0 &&
+        previousPosition.y >= dockSurfaceHeight &&
+        position.y < dockSurfaceHeight
+      ) {
+        position.y = dockSurfaceHeight;
+        velocity.y = 0;
+      }
+    }
+
     for (const wall of wallRings) {
       if (position.y >= wall.height || position.y + scaledPlayerHeight <= 0) continue;
 
       const currentRadius = Math.hypot(position.x, position.z);
-      if (Math.abs(currentRadius - wall.radius) > scaledPlayerRadius + 1.2) continue;
-      if (position.z > 0 && Math.abs(position.x) < 5.2) continue;
+      if (Math.abs(currentRadius - wall.radius) > scaledPlayerRadius) continue;
+      if (
+        position.z > 0 &&
+        Math.abs(position.x) <= wall.gateWidth / 2 &&
+        isWallGatePassable(wall.id, position.y, scaledPlayerHeight)
+      ) {
+        continue;
+      }
 
       const previousRadius = Math.hypot(
         previousPosition.x,
@@ -206,31 +287,5 @@ export function getCameraSafeDistance(
   return Math.min(
     safeDistance,
     getWallHitDistance(origin, direction, maxDistance) - 0.4,
-  );
-}
-
-export function hasClearGrapplePath(
-  origin: THREE.Vector3,
-  target: THREE.Vector3,
-  targetBuildingId: number,
-) {
-  const direction = target.clone().sub(origin);
-  const distance = direction.length();
-  direction.normalize();
-  const ray = new THREE.Ray(origin, direction);
-
-  for (const building of buildingBounds) {
-    if (
-      building.id === targetBuildingId ||
-      destroyedBuildingIds.has(building.id)
-    ) {
-      continue;
-    }
-    const hit = ray.intersectBox(buildingBoxes[building.id], grappleHitPoint);
-    if (hit && origin.distanceTo(hit) < distance - 0.5) return false;
-  }
-
-  return (
-    getWallHitDistance(origin, direction, distance, 0.5) === Infinity
   );
 }

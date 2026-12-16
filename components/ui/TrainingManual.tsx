@@ -7,29 +7,47 @@ import {
   getMessages,
   type Language,
 } from "../../systems/Localization";
+import type { KeyBindings } from "../../systems/KeyBindings";
 import LanguageSwitch from "./LanguageSwitch";
+import KeyBindingsEditor from "./KeyBindingsEditor";
 
 type Section = "controls" | "guide" | "tips" | "settings";
 
 type Props = {
   open: boolean;
   settings: CameraSettings;
+  keyBindings: KeyBindings;
   language: Language;
   onOpenChange: (open: boolean) => void;
   onSettingsChange: (settings: CameraSettings) => void;
+  onKeyBindingsChange: (bindings: KeyBindings) => void;
   onLanguageChange: (language: Language) => void;
 };
 
 export default function TrainingManual({
   open,
   settings,
+  keyBindings,
   language,
   onOpenChange,
   onSettingsChange,
+  onKeyBindingsChange,
   onLanguageChange,
 }: Props) {
   const [activeSection, setActiveSection] = useState<Section>("controls");
   const copy = getMessages(language).manual;
+  const settingsCopy = getMessages(language).settings;
+  const keyLabels = {
+    forward: settingsCopy.keyForward,
+    backward: settingsCopy.keyBackward,
+    left: settingsCopy.keyLeft,
+    right: settingsCopy.keyRight,
+    sprint: settingsCopy.keySprint,
+    jump: settingsCopy.keyJump,
+    interact: settingsCopy.keyInteract,
+    transform: settingsCopy.keyTransform,
+    specialAbility: settingsCopy.keyAbility,
+  };
   const sections: { id: Section; label: string }[] = [
     { id: "controls", label: copy.sections.controls },
     { id: "guide", label: copy.sections.guide },
@@ -139,6 +157,14 @@ export default function TrainingManual({
                       onChange={onLanguageChange}
                     />
                   </div>
+                  <KeyBindingsEditor
+                    bindings={keyBindings}
+                    title={settingsCopy.keyBindingsTitle}
+                    captureHint={settingsCopy.keyBindingCapture}
+                    duplicateHint={settingsCopy.keyBindingDuplicate}
+                    actionLabels={keyLabels}
+                    onChange={onKeyBindingsChange}
+                  />
                   <p className="manual-note">
                     {copy.note}
                   </p>

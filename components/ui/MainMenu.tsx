@@ -9,18 +9,22 @@ import {
   characterProfiles,
   type CharacterId,
 } from "../../systems/CharacterProfiles";
+import type { KeyBindings } from "../../systems/KeyBindings";
 import LanguageSwitch from "./LanguageSwitch";
+import KeyBindingsEditor from "./KeyBindingsEditor";
 
 export type MainMenuView = "home" | "menu" | "settings";
 
 type Props = {
   view: MainMenuView;
   selectedCharacter: CharacterId;
+  keyBindings: KeyBindings;
   language: Language;
   settings: CameraSettings;
   onLanguageChange: (language: Language) => void;
   onSettingsChange: (settings: CameraSettings) => void;
   onCharacterSelect: (id: CharacterId) => void;
+  onKeyBindingsChange: (bindings: KeyBindings) => void;
   onViewChange: (view: MainMenuView) => void;
   onStart: () => void;
 };
@@ -28,11 +32,13 @@ type Props = {
 export default function MainMenu({
   view,
   selectedCharacter,
+  keyBindings,
   language,
   settings,
   onLanguageChange,
   onSettingsChange,
   onCharacterSelect,
+  onKeyBindingsChange,
   onViewChange,
   onStart,
 }: Props) {
@@ -44,6 +50,17 @@ export default function MainMenu({
     throw new Error(`Character profile "${selectedCharacter}" is not configured.`);
   }
   const activeCharacterCopy = copy.characters[selectedCharacter];
+  const keyLabels = {
+    forward: copy.settings.keyForward,
+    backward: copy.settings.keyBackward,
+    left: copy.settings.keyLeft,
+    right: copy.settings.keyRight,
+    sprint: copy.settings.keySprint,
+    jump: copy.settings.keyJump,
+    interact: copy.settings.keyInteract,
+    transform: copy.settings.keyTransform,
+    specialAbility: copy.settings.keyAbility,
+  };
 
   return (
     <section className="main-menu-screen">
@@ -52,7 +69,7 @@ export default function MainMenu({
         <div className="menu-wall" />
         <div className="menu-city menu-city-back" />
         <div className="menu-city menu-city-front" />
-        <div className="menu-scout-mark">ODM</div>
+        <div className="menu-scout-mark">TC</div>
       </div>
 
       <header className="main-menu-header">
@@ -62,10 +79,10 @@ export default function MainMenu({
           onClick={() => onViewChange("home")}
           aria-label={copy.home.homeLabel}
         >
-          <span className="brand-symbol">O</span>
+          <span className="brand-symbol">T</span>
           <span>
-            <strong>ODM</strong>
-            <small>SIMULATOR // 06</small>
+            <strong>TITAN</strong>
+            <small>CHRONICLES // 01</small>
           </span>
         </button>
         <LanguageSwitch
@@ -140,7 +157,7 @@ export default function MainMenu({
                   <h2>{activeCharacter.name}</h2>
                   <p>{activeCharacterCopy.abilityName}</p>
                 </div>
-                <span className="scout-card-ability" aria-hidden="true">T</span>
+                <span className="scout-card-ability" aria-hidden="true">Q</span>
               </div>
               <div
                 className="home-scout-picker"
@@ -260,6 +277,14 @@ export default function MainMenu({
                   onChange={onLanguageChange}
                 />
               </div>
+              <KeyBindingsEditor
+                bindings={keyBindings}
+                title={copy.settings.keyBindingsTitle}
+                captureHint={copy.settings.keyBindingCapture}
+                duplicateHint={copy.settings.keyBindingDuplicate}
+                actionLabels={keyLabels}
+                onChange={onKeyBindingsChange}
+              />
             </div>
             <p className="settings-hint">{copy.settings.hint}</p>
           </section>
@@ -267,8 +292,8 @@ export default function MainMenu({
       </div>
 
       <footer className="main-menu-bottom">
-        <span>ODM SIMULATOR</span>
-        <span>TRAINING DIVISION · 06</span>
+        <span>TITAN CHRONICLES</span>
+        <span>BEYOND HUMANITY · 01</span>
       </footer>
     </section>
   );

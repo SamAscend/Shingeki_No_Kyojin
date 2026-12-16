@@ -19,9 +19,11 @@ function createCapeShape(width: number, length: number) {
 export default function OriginalCharacterModel({
   profile,
   moving,
+  sprinting = false,
 }: {
   profile: CharacterProfile;
   moving: boolean;
+  sprinting?: boolean;
 }) {
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
@@ -41,7 +43,10 @@ export default function OriginalCharacterModel({
 
   useFrame((_, delta) => {
     elapsed.current += Math.min(delta, 0.05);
-    const stride = moving ? Math.sin(elapsed.current * 9) * 0.48 : 0;
+    const stride = moving
+      ? Math.sin(elapsed.current * (sprinting ? 14 : 9)) *
+        (sprinting ? 0.58 : 0.48)
+      : 0;
     const idle = Math.sin(elapsed.current * 2.2) * 0.025;
 
     if (leftArm.current) leftArm.current.rotation.x = stride - idle;

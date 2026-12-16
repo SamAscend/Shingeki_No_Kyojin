@@ -3,11 +3,14 @@
 import { characterProfiles, type CharacterId } from "../../systems/CharacterProfiles";
 import CharacterPreview3D from "../character/CharacterPreview3D";
 import { getMessages, type Language } from "../../systems/Localization";
+import { getTitanProfile } from "../../systems/TitanRoster";
+import { formatKeyBinding } from "../../systems/KeyBindings";
 
 type Props = {
   visible: boolean;
   selected: CharacterId;
   modelError: string | null;
+  specialAbilityKey: string;
   language: Language;
   onSelect: (id: CharacterId) => void;
   onStart: () => void;
@@ -18,6 +21,7 @@ export default function CharacterSelection({
   visible,
   selected,
   modelError,
+  specialAbilityKey,
   language,
   onSelect,
   onStart,
@@ -29,6 +33,7 @@ export default function CharacterSelection({
     (profile) => profile.id === selected,
   );
   const activeCharacterCopy = copy.characters[selected];
+  const titanProfile = getTitanProfile(selected);
 
   if (!activeCharacter) {
     throw new Error(`Character profile "${selected}" is not configured.`);
@@ -77,8 +82,7 @@ export default function CharacterSelection({
           language={language}
         />
         <p className="model-asset-path">
-          {text.assetNote}{" "}
-          <code>public{activeCharacter.assetPath}</code>
+          {text.assetNote}
           <span> {text.animationNote}</span>
           {modelError && (
             <strong>
@@ -91,6 +95,7 @@ export default function CharacterSelection({
           <div>
             <span className="details-label">{text.selected}</span>
             <h2>{activeCharacter.name}</h2>
+            <p className="selected-titan-name">{titanProfile.name}</p>
             <p>{activeCharacterCopy.description}</p>
             <ul className="character-ratings" aria-label={text.ratingsLabel}>
               <li>
@@ -108,9 +113,52 @@ export default function CharacterSelection({
             </ul>
           </div>
           <div>
-            <span className="details-label">{text.ability}</span>
-            <strong>{activeCharacterCopy.abilityName}</strong>
-            <p>{activeCharacterCopy.abilityDescription}</p>
+            <span className="details-label">
+              {text.ability} · {formatKeyBinding(specialAbilityKey)}
+            </span>
+            <strong>{titanProfile.ability.name}</strong>
+            <p>{titanProfile.ability.description}</p>
+            <ul className="titan-stat-list">
+              <li>
+                <span>{text.titanReferenceHeight}</span>
+                <strong>{titanProfile.referenceHeight} M</strong>
+              </li>
+              <li>
+                <span>{text.titanDisplayHeight}</span>
+                <strong>{titanProfile.displayHeight} M</strong>
+              </li>
+              <li>
+                <span>{text.titanMovementType}</span>
+                <strong>{titanProfile.movementType.toUpperCase()}</strong>
+              </li>
+              <li>
+                <span>{text.modelScale}</span>
+                <strong>{titanProfile.modelScale.toFixed(2)}x</strong>
+              </li>
+              <li>
+                <span>{text.titanHealth}</span>
+                <strong>{titanProfile.health}</strong>
+              </li>
+              <li>
+                <span>{text.titanSpeed}</span>
+                <strong>{titanProfile.speed.toFixed(1)} M/S</strong>
+              </li>
+              <li>
+                <span>{text.titanStrength}</span>
+                <strong>{titanProfile.strength} / 10</strong>
+              </li>
+              <li>
+                <span>{text.titanDefense}</span>
+                <strong>{titanProfile.defense} / 10</strong>
+              </li>
+            </ul>
+            {titanProfile.specialForm && (
+              <p className="titan-special-form">
+                {text.specialForm}: {titanProfile.specialForm.name} ·{" "}
+                {titanProfile.specialForm.referenceHeight} M /{" "}
+                {titanProfile.specialForm.displayHeight} M
+              </p>
+            )}
           </div>
         </div>
 

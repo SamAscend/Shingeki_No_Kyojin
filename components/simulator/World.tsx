@@ -4,8 +4,8 @@ import AmbientLife from "./AmbientLife";
 import Buildings from "./Buildings";
 import CityWalls from "./CityWalls";
 import Market from "./Market";
+import RiverEnvironment from "./RiverEnvironment";
 import Roads from "./Roads";
-import RuralBridge from "./RuralBridge";
 import StreetProps from "./StreetProps";
 import Vegetation from "./Vegetation";
 import type { WorldEffect } from "../../systems/WorldDamage";
@@ -23,7 +23,7 @@ export default function World({ worldEffect }: { worldEffect: WorldEffect | null
       </mesh>
       <Roads />
       <Market />
-      <RuralBridge />
+      <RiverEnvironment />
       <Buildings worldEffect={worldEffect} />
       <Vegetation />
       <CityWalls />

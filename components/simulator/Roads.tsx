@@ -63,6 +63,28 @@ export default function Roads() {
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.003, 185]}
+        receiveShadow
+      >
+        <planeGeometry args={[7, 150]} />
+        <meshStandardMaterial color="#665f55" roughness={1} />
+      </mesh>
+      {[140, 185].map((radius) => (
+        <mesh
+          key={`ring-road-${radius}`}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.004, 0]}
+          receiveShadow
+        >
+          <ringGeometry args={[radius - 2.4, radius + 2.4, 192]} />
+          <meshStandardMaterial
+            color={radius < 160 ? "#756d60" : "#776e58"}
+            roughness={1}
+          />
+        </mesh>
+      ))}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0.003, 0]}
         receiveShadow
       >

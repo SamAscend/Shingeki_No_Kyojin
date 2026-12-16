@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-import type { AbilityEffect } from "../../systems/CharacterProfiles";
+import type { TransformationEffect } from "../../systems/CharacterProfiles";
 
 export type TransformationTrigger = {
   id: number;
-  effect: AbilityEffect;
+  effect: TransformationEffect;
 };
 
 export default function TransformationOverlay({

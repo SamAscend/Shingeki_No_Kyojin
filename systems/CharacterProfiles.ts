@@ -1,5 +1,14 @@
-export type CharacterId = "tarin" | "rhea" | "bram";
-export type AbilityEffect = "spark" | "surge" | "shockwave";
+export type CharacterId =
+  | "tarin"
+  | "rhea"
+  | "bram"
+  | "kael"
+  | "mira"
+  | "orin"
+  | "sena"
+  | "dax"
+  | "yara";
+export type TransformationEffect = "spark" | "surge" | "shockwave";
 export type CharacterRating = "Low" | "Medium" | "High";
 
 type CharacterVisual = {
@@ -20,26 +29,15 @@ export type CharacterProfile = {
   title: string;
   description: string;
   modelPath: string | null;
-  assetPath: string;
   modelScale: number;
   modelRotationY: number;
   movementStyle: string;
   agility: CharacterRating;
   durability: CharacterRating;
   visual: CharacterVisual;
-  abilityName: string;
-  abilityDescription: string;
-  ability: "shift" | "agility" | "tornado";
-  effect: AbilityEffect;
-  formScale: number;
-  movementMultiplier: number;
-  formMovementMultiplier: number;
-  agilityMultiplier: number;
-  abilityDuration: number;
-  abilityCooldown: number;
+  humanMovementMultiplier: number;
+  sprintMultiplier: number;
 };
-
-const originalCharacterHeight = 2.254;
 
 export const characterProfiles: readonly CharacterProfile[] = [
   {
@@ -48,7 +46,6 @@ export const characterProfiles: readonly CharacterProfile[] = [
     title: "The Trailblazer",
     description: "A balanced scout trained for precise aerial traversal.",
     modelPath: null,
-    assetPath: "/assets/characters/tarin/tarin.glb",
     modelScale: 1.9,
     modelRotationY: 0,
     movementStyle: "Balanced",
@@ -65,16 +62,8 @@ export const characterProfiles: readonly CharacterProfile[] = [
       cape: "#795c3f",
       metal: "#b2a27e",
     },
-    abilityName: "Stormbound Form",
-    abilityDescription: "Grows just above the district walls, but moves more slowly.",
-    ability: "shift",
-    effect: "spark",
-    formScale: 15 / originalCharacterHeight,
-    movementMultiplier: 1,
-    formMovementMultiplier: 0.78,
-    agilityMultiplier: 1,
-    abilityDuration: 0,
-    abilityCooldown: 0,
+    humanMovementMultiplier: 1,
+    sprintMultiplier: 1.65,
   },
   {
     id: "rhea",
@@ -82,7 +71,6 @@ export const characterProfiles: readonly CharacterProfile[] = [
     title: "The Windrunner",
     description: "A nimble scout with quick acceleration and aerial control.",
     modelPath: null,
-    assetPath: "/assets/characters/rhea/rhea.glb",
     modelScale: 1.9,
     modelRotationY: 0,
     movementStyle: "Fast",
@@ -99,16 +87,8 @@ export const characterProfiles: readonly CharacterProfile[] = [
       cape: "#648b92",
       metal: "#a7bdc0",
     },
-    abilityName: "Tempest Vortex",
-    abilityDescription: "Summons a powerful tornado that scatters the surrounding area.",
-    ability: "tornado",
-    effect: "surge",
-    formScale: 1,
-    movementMultiplier: 1.16,
-    formMovementMultiplier: 1,
-    agilityMultiplier: 1.55,
-    abilityDuration: 6,
-    abilityCooldown: 9,
+    humanMovementMultiplier: 1.12,
+    sprintMultiplier: 1.8,
   },
   {
     id: "bram",
@@ -116,7 +96,6 @@ export const characterProfiles: readonly CharacterProfile[] = [
     title: "The Bulwark",
     description: "A sturdy scout who can assume a massive guardian form.",
     modelPath: null,
-    assetPath: "/assets/characters/bram/bram.glb",
     modelScale: 1.9,
     modelRotationY: 0,
     movementStyle: "Heavy",
@@ -133,16 +112,158 @@ export const characterProfiles: readonly CharacterProfile[] = [
       cape: "#573d37",
       metal: "#b68055",
     },
-    abilityName: "Colossus Form",
-    abilityDescription: "Grows just above the district walls with slower movement.",
-    ability: "shift",
-    effect: "shockwave",
-    formScale: 20.5,
-    movementMultiplier: 0.92,
-    formMovementMultiplier: 0.58,
-    agilityMultiplier: 1,
-    abilityDuration: 0,
-    abilityCooldown: 0,
+    humanMovementMultiplier: 0.94,
+    sprintMultiplier: 1.55,
+  },
+  {
+    id: "kael",
+    name: "Kael Rook",
+    title: "The Farstriker",
+    description: "A patient marksman with a calm eye and a measured pace.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Steady",
+    agility: "Medium",
+    durability: "Medium",
+    visual: {
+      build: "balanced",
+      hairStyle: "short",
+      jacket: "#765b3e",
+      trim: "#dfbc79",
+      pants: "#3d3c37",
+      skin: "#c99778",
+      hair: "#302c2a",
+      cape: "#70513c",
+      metal: "#c8ac73",
+    },
+    humanMovementMultiplier: 0.98,
+    sprintMultiplier: 1.62,
+  },
+  {
+    id: "mira",
+    name: "Mira Fen",
+    title: "The Resonant",
+    description: "A quick-footed pathfinder whose timing unsettles a crowd.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Agile",
+    agility: "High",
+    durability: "Low",
+    visual: {
+      build: "agile",
+      hairStyle: "tied-back",
+      jacket: "#6b4d70",
+      trim: "#d2a6d4",
+      pants: "#373442",
+      skin: "#dfb39b",
+      hair: "#3b2b3c",
+      cape: "#805e82",
+      metal: "#c6a9c5",
+    },
+    humanMovementMultiplier: 1.08,
+    sprintMultiplier: 1.75,
+  },
+  {
+    id: "orin",
+    name: "Orin Pike",
+    title: "The Longstride",
+    description: "A tireless trail runner built for a decisive forward charge.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Charging",
+    agility: "Medium",
+    durability: "High",
+    visual: {
+      build: "heavy",
+      hairStyle: "swept",
+      jacket: "#486c54",
+      trim: "#b7c77a",
+      pants: "#343f37",
+      skin: "#c99778",
+      hair: "#433932",
+      cape: "#587343",
+      metal: "#9cb08b",
+    },
+    humanMovementMultiplier: 1.02,
+    sprintMultiplier: 1.68,
+  },
+  {
+    id: "sena",
+    name: "Sena Voss",
+    title: "The Lifekeeper",
+    description: "A steady field medic who keeps moving when others tire.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Resilient",
+    agility: "Medium",
+    durability: "High",
+    visual: {
+      build: "balanced",
+      hairStyle: "tied-back",
+      jacket: "#76514e",
+      trim: "#d9a985",
+      pants: "#3d3b3e",
+      skin: "#e1b99d",
+      hair: "#4c3538",
+      cape: "#865f59",
+      metal: "#c9a98c",
+    },
+    humanMovementMultiplier: 1,
+    sprintMultiplier: 1.7,
+  },
+  {
+    id: "dax",
+    name: "Dax Rowan",
+    title: "The Glasswright",
+    description: "A deliberate defender who turns careful timing into cover.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Defensive",
+    agility: "Low",
+    durability: "High",
+    visual: {
+      build: "heavy",
+      hairStyle: "short",
+      jacket: "#3f596d",
+      trim: "#a6d1d0",
+      pants: "#343a43",
+      skin: "#d0a587",
+      hair: "#343942",
+      cape: "#527488",
+      metal: "#a8c8cf",
+    },
+    humanMovementMultiplier: 0.96,
+    sprintMultiplier: 1.6,
+  },
+  {
+    id: "yara",
+    name: "Yara Quill",
+    title: "The Wayfinder",
+    description: "A resourceful scout who draws danger away from the group.",
+    modelPath: null,
+    modelScale: 1.9,
+    modelRotationY: 0,
+    movementStyle: "Quick",
+    agility: "High",
+    durability: "Medium",
+    visual: {
+      build: "agile",
+      hairStyle: "swept",
+      jacket: "#796246",
+      trim: "#d8c28c",
+      pants: "#3d3d36",
+      skin: "#d9aa8a",
+      hair: "#403126",
+      cape: "#92774f",
+      metal: "#c2b285",
+    },
+    humanMovementMultiplier: 1.06,
+    sprintMultiplier: 1.74,
   },
 ];
 

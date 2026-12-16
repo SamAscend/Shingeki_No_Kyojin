@@ -2,10 +2,46 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { districtSites, farmFields } from "../../systems/WorldRegions";
+import { riverWaypoints } from "../../systems/WaterEnvironmentConfig";
 
-const trees = Array.from({ length: 112 }, (_, index) => {
+function isNearSettlement(x: number, z: number) {
+  return districtSites.some(
+    (site) =>
+      Math.hypot(x - site.center[0], z - site.center[1]) <
+      site.radius * 12 + 9,
+  );
+}
+
+function isNearFarm(x: number, z: number) {
+  return farmFields.some((field) => {
+    const dx = x - field.center[0];
+    const dz = z - field.center[1];
+    const localX =
+      dx * Math.cos(field.rotation) - dz * Math.sin(field.rotation);
+    const localZ =
+      dx * Math.sin(field.rotation) + dz * Math.cos(field.rotation);
+    return (
+      Math.abs(localX) < field.width / 2 + 3 &&
+      Math.abs(localZ) < field.depth / 2 + 3
+    );
+  });
+}
+
+function isNearRiver(x: number, z: number) {
+  return riverWaypoints.some(
+    (waypoint) =>
+      Math.hypot(
+        x - waypoint.position[0],
+        z - waypoint.position[2],
+      ) <
+      waypoint.width / 2 + 12,
+  );
+}
+
+const trees = Array.from({ length: 220 }, (_, index) => {
   const angle = index * 2.399963;
-  const ring = Math.floor(index / 28);
+  const ring = Math.floor(index / 55);
   const radius = 125 + ring * 9 + ((index * 17) % 13);
   const scale = 0.72 + ((index * 7) % 9) * 0.055;
   return {
@@ -13,7 +49,7 @@ const trees = Array.from({ length: 112 }, (_, index) => {
     z: Math.sin(angle) * radius,
     scale,
   };
-});
+}).filter((tree) => !isNearSettlement(tree.x, tree.z));
 
 const grassBlades = Array.from({ length: 1400 }, (_, index) => {
   const angle = index * 2.399963;
@@ -24,7 +60,12 @@ const grassBlades = Array.from({ length: 1400 }, (_, index) => {
     z: Math.sin(angle) * radius,
     scale,
   };
-});
+}).filter(
+  (blade) =>
+    !isNearSettlement(blade.x, blade.z) &&
+    !isNearFarm(blade.x, blade.z) &&
+    !isNearRiver(blade.x, blade.z),
+);
 
 export default function Vegetation() {
   const trunks = useRef<THREE.InstancedMesh>(null);
