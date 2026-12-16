@@ -17,9 +17,11 @@ type Props = {
   open: boolean;
   settings: CameraSettings;
   keyBindings: KeyBindings;
+  musicVolume: number;
   language: Language;
   onOpenChange: (open: boolean) => void;
   onSettingsChange: (settings: CameraSettings) => void;
+  onMusicVolumeChange: (volume: number) => void;
   onKeyBindingsChange: (bindings: KeyBindings) => void;
   onLanguageChange: (language: Language) => void;
 };
@@ -28,9 +30,11 @@ export default function TrainingManual({
   open,
   settings,
   keyBindings,
+  musicVolume,
   language,
   onOpenChange,
   onSettingsChange,
+  onMusicVolumeChange,
   onKeyBindingsChange,
   onLanguageChange,
 }: Props) {
@@ -146,6 +150,20 @@ export default function TrainingManual({
                           ...settings,
                           followSpeed: Number(event.target.value),
                         })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>{settingsCopy.musicVolume}</span>
+                    <output>{Math.round(musicVolume * 100)}%</output>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={musicVolume}
+                      onChange={(event) =>
+                        onMusicVolumeChange(Number(event.target.value))
                       }
                     />
                   </label>

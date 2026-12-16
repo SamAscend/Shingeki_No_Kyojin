@@ -21,8 +21,10 @@ type Props = {
   keyBindings: KeyBindings;
   language: Language;
   settings: CameraSettings;
+  musicVolume: number;
   onLanguageChange: (language: Language) => void;
   onSettingsChange: (settings: CameraSettings) => void;
+  onMusicVolumeChange: (volume: number) => void;
   onCharacterSelect: (id: CharacterId) => void;
   onKeyBindingsChange: (bindings: KeyBindings) => void;
   onViewChange: (view: MainMenuView) => void;
@@ -35,8 +37,10 @@ export default function MainMenu({
   keyBindings,
   language,
   settings,
+  musicVolume,
   onLanguageChange,
   onSettingsChange,
+  onMusicVolumeChange,
   onCharacterSelect,
   onKeyBindingsChange,
   onViewChange,
@@ -266,6 +270,20 @@ export default function MainMenu({
                       ...settings,
                       followSpeed: Number(event.target.value),
                     })
+                  }
+                />
+              </label>
+              <label>
+                <span>{copy.settings.musicVolume}</span>
+                <output>{Math.round(musicVolume * 100)}%</output>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={musicVolume}
+                  onChange={(event) =>
+                    onMusicVolumeChange(Number(event.target.value))
                   }
                 />
               </label>

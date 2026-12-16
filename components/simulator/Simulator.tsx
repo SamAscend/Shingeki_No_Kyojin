@@ -46,6 +46,11 @@ import {
 } from "../../systems/WorldDamage";
 import { getTitanProfile } from "../../systems/TitanRoster";
 import { resetWallGates } from "../../systems/WallGateSystem";
+import {
+  setBackgroundMusicVolume,
+  startBackgroundMusic,
+  stopBackgroundMusic,
+} from "../../systems/BackgroundMusic";
 import type { TitanAbilityEvent } from "../../systems/TitanAbilitySystem";
 import { evacuationCivilianCount } from "../../systems/NPCConfig";
 import type { RiverEvacuationStatus } from "../../systems/WaterEnvironmentConfig";
@@ -173,6 +178,7 @@ export default function Simulator() {
     useState<CameraSettings>(defaultCameraSettings);
   const [keyBindings, setKeyBindings] =
     useState<KeyBindings>(defaultKeyBindings);
+  const [musicVolume, setMusicVolume] = useState(0.35);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [effectTrigger, setEffectTrigger] =
     useState<TransformationTrigger | null>(null);
@@ -250,6 +256,10 @@ export default function Simulator() {
     setLanguage(nextLanguage);
     window.localStorage.setItem("titan-chronicles-language", nextLanguage);
     document.documentElement.lang = nextLanguage;
+  }, []);
+  const changeMusicVolume = useCallback((volume: number) => {
+    setMusicVolume(volume);
+    setBackgroundMusicVolume(volume);
   }, []);
   const updateMetrics = useCallback((next: GameMetrics) => {
     setMetrics((current) => ({ ...current, ...next }));
@@ -371,6 +381,7 @@ export default function Simulator() {
     });
   }, []);
   const startGame = useCallback(() => {
+    startBackgroundMusic(musicVolume);
     clearDestroyedBuildings();
     resetWallGates();
     setWorldEffect(null);
@@ -387,8 +398,9 @@ export default function Simulator() {
     setPauseMenuOpen(false);
     resetMetrics(getCharacterProfile(selectedCharacter).name);
     setScreen("game");
-  }, [resetMetrics, selectedCharacter]);
+  }, [musicVolume, resetMetrics, selectedCharacter]);
   const exitGame = useCallback(() => {
+    stopBackgroundMusic();
     clearDestroyedBuildings();
     resetWallGates();
     setWorldEffect(null);
@@ -412,6 +424,17 @@ export default function Simulator() {
     if (storedLanguage === "id" || storedLanguage === "en") {
       setLanguage(storedLanguage);
       document.documentElement.lang = storedLanguage;
+    }
+    const storedMusicVolume = window.localStorage.getItem(
+      "titan-chronicles-music-volume",
+    );
+    if (storedMusicVolume !== null) {
+      const parsedVolume = Number(storedMusicVolume);
+      if (Number.isFinite(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1) {
+        setMusicVolume(parsedVolume);
+      } else {
+        console.error("Ignoring invalid saved Titan Chronicles music volume.");
+      }
     }
   }, []);
 
@@ -483,7 +506,11 @@ export default function Simulator() {
       "titan-chronicles-key-bindings",
       JSON.stringify(keyBindings),
     );
-  }, [cameraSettings, keyBindings, settingsLoaded]);
+    window.localStorage.setItem(
+      "titan-chronicles-music-volume",
+      String(musicVolume),
+    );
+  }, [cameraSettings, keyBindings, musicVolume, settingsLoaded]);
 
   useEffect(() => {
     if (!started) return;
@@ -549,8 +576,10 @@ export default function Simulator() {
           keyBindings={keyBindings}
           language={language}
           settings={cameraSettings}
+          musicVolume={musicVolume}
           onLanguageChange={changeLanguage}
           onSettingsChange={setCameraSettings}
+          onMusicVolumeChange={changeMusicVolume}
           onCharacterSelect={selectCharacter}
           onKeyBindingsChange={setKeyBindings}
           onViewChange={setScreen}
@@ -596,10 +625,12 @@ export default function Simulator() {
         <TrainingManual
           open={manualOpen}
           settings={cameraSettings}
+          musicVolume={musicVolume}
           keyBindings={keyBindings}
           language={language}
           onOpenChange={setManualOpen}
           onSettingsChange={setCameraSettings}
+          onMusicVolumeChange={changeMusicVolume}
           onKeyBindingsChange={setKeyBindings}
           onLanguageChange={changeLanguage}
         />
